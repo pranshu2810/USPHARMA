@@ -1,0 +1,14 @@
+# Set SITE_ADDRESS=":80" for initial HTTP testing on Oracle Cloud VM public IP,
+# or set SITE_ADDRESS="usapharma.co.in, www.usapharma.co.in" for automatic Let's Encrypt HTTPS.
+{$SITE_ADDRESS::80} {
+	encode gzip zstd
+
+	request_body {
+		max_size 10MB
+	}
+
+	reverse_proxy web:3000 {
+		header_up X-Forwarded-Proto {scheme}
+		header_up X-Real-IP {remote_host}
+	}
+}
