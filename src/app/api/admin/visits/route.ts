@@ -39,7 +39,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const guard = await requireApiAuth(["visits:assign"]);
+  const guard = await requireApiAuth(["visits:assign"], request);
   if (!guard.ok) return guard.response;
 
   try {
@@ -98,7 +98,7 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const guard = await requireApiAuth(["visits:review"]);
+  const guard = await requireApiAuth(["visits:review"], request);
   if (!guard.ok) return guard.response;
 
   try {
@@ -162,7 +162,7 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const guard = await requireApiAuth(["visits:assign", "visits:review"]);
+  const guard = await requireApiAuth(["visits:assign", "visits:review"], request);
   if (!guard.ok) return guard.response;
 
   try {

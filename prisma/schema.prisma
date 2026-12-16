@@ -9,7 +9,7 @@ datasource db {
 
 model Role {
   id          String   @id @default(cuid())
-  code        String   @unique // SUPER_ADMIN, PRODUCT_MANAGER, OPERATIONS_MANAGER, CONTENT_MANAGER, EMPLOYEE
+  code        String   @unique // ADMIN, EMPLOYEE
   name        String
   description String?
   permissions String   // JSON array of permission strings
@@ -20,25 +20,68 @@ model Role {
 }
 
 model User {
-  id                  String            @id @default(cuid())
-  email               String            @unique
-  employeeCode        String?           @unique
-  name                String
-  phone               String?
-  passwordHash        String
-  roleId              String
-  role                Role              @relation(fields: [roleId], references: [id])
-  isActive            Boolean           @default(true)
-  lastLoginAt         DateTime?
-  createdAt           DateTime          @default(now())
-  updatedAt           DateTime          @updatedAt
-  sessions            Session[]
-  employeeProfile     EmployeeProfile?
-  auditLogs           AuditLog[]
-  productAuditLogs    ProductAuditLog[]
-  approvedProducts    Product[]         @relation("ProductApprover")
-  reviewedVisitReports VisitReport[]    @relation("VisitReportReviewer")
-  updatedSiteContents SiteContent[]     @relation("SiteContentUpdater")
+  id                   String            @id @default(cuid())
+  email                String            @unique
+  employeeCode         String?           @unique
+  name                 String
+  phone                String?
+  passwordHash         String?
+  roleId               String
+  role                 Role              @relation(fields: [roleId], references: [id])
+  status               String            @default("ACTIVE") // INVITED, ACTIVE, SUSPENDED, DEACTIVATED
+  isActive             Boolean           @default(true)
+  emailVerifiedAt      DateTime?
+  invitedAt            DateTime?
+  activatedAt          DateTime?
+  suspendedAt          DateTime?
+  deactivatedAt        DateTime?
+  failedLoginAttempts  Int               @default(0)
+  lockedUntil          DateTime?
+  tokenVersion         Int               @default(1)
+  lastLoginAt          DateTime?
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+  sessions             Session[]
+  authTokens           AuthToken[]
+  employeeProfile      EmployeeProfile?
+  auditLogs            AuditLog[]
+  productAuditLogs     ProductAuditLog[]
+  approvedProducts     Product[]         @relation("ProductApprover")
+  reviewedVisitReports VisitReport[]     @relation("VisitReportReviewer")
+  updatedSiteContents  SiteContent[]     @relation("SiteContentUpdater")
+
+  @@index([status, isActive])
+}
+
+model AuthToken {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  purpose     String    // ACCOUNT_INVITE, EMAIL_VERIFY, PASSWORD_RESET, LOGIN_OTP
+  tokenHash   String    @unique
+  otpHash     String?
+  attempts    Int       @default(0)
+  maxAttempts Int       @default(5)
+  expiresAt   DateTime
+  usedAt      DateTime?
+  ipAddress   String?
+  userAgent   String?
+  createdAt   DateTime  @default(now())
+
+  @@index([userId, purpose])
+  @@index([expiresAt])
+}
+
+model RateLimitBucket {
+  id           String    @id @default(cuid())
+  bucketKey    String    @unique
+  count        Int       @default(0)
+  windowStart  DateTime  @default(now())
+  expiresAt    DateTime
+  blockedUntil DateTime?
+  updatedAt    DateTime  @updatedAt
+
+  @@index([expiresAt])
 }
 
 model Session {

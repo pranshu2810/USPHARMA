@@ -1,20 +1,47 @@
+import crypto from "node:crypto";
 import { describe, it, expect, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
-import { hashPassword, verifyPassword, createUserSession, getSessionFromToken } from "@/lib/auth";
+import {
+  hashPassword,
+  verifyPassword,
+  createUserSession,
+  getSessionFromToken,
+  revokeAllUserSessions,
+} from "@/lib/auth";
 import { hasPermission, parsePermissions } from "@/lib/permissions";
 import { saveUploadedProductImage, sanitizeStoredFilename } from "@/lib/upload";
 import { contactEnquirySchema, productCreateUpdateSchema } from "@/lib/validators";
+import {
+  issueAuthToken,
+  consumeAuthTokenByRawToken,
+  consumeAuthTokenByOtp,
+} from "@/lib/tokens";
+import { consumeRateLimit, clearRateLimit } from "@/lib/rate-limit";
+import { createCsrfToken, isValidCsrfToken } from "@/lib/csrf";
+import {
+  sendTransactionalEmail,
+  getTestEmailOutbox,
+  clearTestEmailOutbox,
+} from "@/lib/email";
+import {
+  buildAccountInviteEmail,
+  buildPasswordResetEmail,
+} from "@/lib/email-templates";
 
 const createdIds: {
   products: string[];
   enquiries: string[];
   visitReports: string[];
   sessions: string[];
+  users: string[];
+  rateKeys: string[];
 } = {
   products: [],
   enquiries: [],
   visitReports: [],
   sessions: [],
+  users: [],
+  rateKeys: [],
 };
 
 afterAll(async () => {
@@ -28,17 +55,204 @@ afterAll(async () => {
     await prisma.contactEnquiry.deleteMany({ where: { id: { in: createdIds.enquiries } } });
   }
   if (createdIds.sessions.length > 0) {
-    await prisma.session.deleteMany({ where: { tokenHash: { not: "" }, id: { in: createdIds.sessions } } });
+    await prisma.session.deleteMany({ where: { id: { in: createdIds.sessions } } });
   }
+  if (createdIds.users.length > 0) {
+    await prisma.user.deleteMany({ where: { id: { in: createdIds.users } } });
+  }
+  for (const key of createdIds.rateKeys) {
+    await clearRateLimit(key);
+  }
+  clearTestEmailOutbox();
   await prisma.$disconnect();
 });
 
-describe("USA Pharma Security & Governance Tests", () => {
-  it("hashes and verifies passwords with scrypt constant-time comparison", () => {
-    const hash = hashPassword("PharmaSecure#2026");
-    expect(hash.startsWith("scrypt$")).toBe(true);
-    expect(verifyPassword("PharmaSecure#2026", hash)).toBe(true);
-    expect(verifyPassword("WrongPassword", hash)).toBe(false);
+describe("USA Pharma Production Security, Auth & Governance Tests", () => {
+  it("hashes and verifies passwords with Argon2id and detects legacy scrypt rehash", async () => {
+    const hash = await hashPassword("PharmaSecure#2026");
+    expect(hash.startsWith("$argon2id$")).toBe(true);
+
+    const ok = await verifyPassword("PharmaSecure#2026", hash);
+    expect(ok.valid).toBe(true);
+    expect(ok.needsRehash).toBe(false);
+
+    const bad = await verifyPassword("WrongPassword#2026", hash);
+    expect(bad.valid).toBe(false);
+
+    const missing = await verifyPassword("Anything#2026", null);
+    expect(missing.valid).toBe(false);
+
+    // Legacy scrypt format verification should mark needsRehash=true
+    const salt = crypto.randomBytes(16).toString("hex");
+    const derived = crypto.scryptSync("LegacyPass#2026", salt, 64).toString("hex");
+    const legacyHash = `scrypt$${salt}$${derived}`;
+    const legacyCheck = await verifyPassword("LegacyPass#2026", legacyHash);
+    expect(legacyCheck.valid).toBe(true);
+    expect(legacyCheck.needsRehash).toBe(true);
+  });
+
+  it("issues single-use invitation links, delivers emails, and prevents replay", async () => {
+    clearTestEmailOutbox();
+    const empRole = await prisma.role.findUnique({ where: { code: "EMPLOYEE" } });
+    expect(empRole).not.toBeNull();
+    if (!empRole) return;
+
+    const invitedUser = await prisma.user.create({
+      data: {
+        email: `invite.test.${Date.now()}@usapharma.co.in`,
+        employeeCode: `INV-${Date.now()}`,
+        name: "Invited Test Officer",
+        passwordHash: null,
+        roleId: empRole.id,
+        status: "INVITED",
+        isActive: false,
+        invitedAt: new Date(),
+      },
+    });
+    createdIds.users.push(invitedUser.id);
+
+    const issued = await issueAuthToken({
+      userId: invitedUser.id,
+      purpose: "ACCOUNT_INVITE",
+      ttlMinutes: 60,
+      withOtp: true,
+    });
+    expect(issued.otp).toMatch(/^\d{6}$/);
+
+    const email = buildAccountInviteEmail({
+      name: invitedUser.name,
+      roleName: empRole.name,
+      employeeCode: invitedUser.employeeCode,
+      activateUrl: `http://localhost:3000/activate?token=${issued.rawToken}`,
+      otp: issued.otp || "",
+      expiresHours: 1,
+    });
+    const sendResult = await sendTransactionalEmail({
+      to: invitedUser.email,
+      subject: email.subject,
+      html: email.html,
+      text: email.text,
+    });
+    expect(sendResult.delivered).toBe(true);
+    expect(getTestEmailOutbox().length).toBe(1);
+    expect(getTestEmailOutbox()[0]?.to).toBe(invitedUser.email);
+
+    // Consume invitation token once -> succeeds
+    const firstUse = await consumeAuthTokenByRawToken({
+      rawToken: issued.rawToken,
+      purpose: "ACCOUNT_INVITE",
+    });
+    expect(firstUse.ok).toBe(true);
+
+    // Replay same token -> rejected
+    const replay = await consumeAuthTokenByRawToken({
+      rawToken: issued.rawToken,
+      purpose: "ACCOUNT_INVITE",
+    });
+    expect(replay.ok).toBe(false);
+  });
+
+  it("enforces OTP single-use, attempt limits, and revokes all sessions on reset", async () => {
+    clearTestEmailOutbox();
+    const empRole = await prisma.role.findUnique({ where: { code: "EMPLOYEE" } });
+    if (!empRole) return;
+
+    const user = await prisma.user.create({
+      data: {
+        email: `otp.test.${Date.now()}@usapharma.co.in`,
+        employeeCode: `OTP-${Date.now()}`,
+        name: "OTP Security User",
+        passwordHash: await hashPassword("InitialStrong#2026"),
+        roleId: empRole.id,
+        status: "ACTIVE",
+        isActive: true,
+      },
+    });
+    createdIds.users.push(user.id);
+
+    const sess = await createUserSession(user.id, { ipAddress: "127.0.0.1", userAgent: "vitest" });
+    expect(await getSessionFromToken(sess.token)).not.toBeNull();
+
+    const resetToken = await issueAuthToken({
+      userId: user.id,
+      purpose: "PASSWORD_RESET",
+      ttlMinutes: 15,
+      withOtp: true,
+      maxAttempts: 2,
+    });
+
+    const resetEmail = buildPasswordResetEmail({
+      name: user.name,
+      resetUrl: `http://localhost:3000/reset-password?token=${resetToken.rawToken}`,
+      otp: resetToken.otp || "",
+      expiresMinutes: 15,
+    });
+    await sendTransactionalEmail({
+      to: user.email,
+      subject: resetEmail.subject,
+      html: resetEmail.html,
+      text: resetEmail.text,
+    });
+    expect(getTestEmailOutbox().length).toBe(1);
+
+    // Wrong OTP attempt 1
+    const wrong1 = await consumeAuthTokenByOtp({
+      userId: user.id,
+      purpose: "PASSWORD_RESET",
+      otp: "000000",
+    });
+    expect(wrong1.ok).toBe(false);
+
+    // Wrong OTP attempt 2 -> locks token
+    const wrong2 = await consumeAuthTokenByOtp({
+      userId: user.id,
+      purpose: "PASSWORD_RESET",
+      otp: "111111",
+    });
+    expect(wrong2.ok).toBe(false);
+
+    // Real OTP now rejected because maxAttempts=2 was exhausted
+    const exhausted = await consumeAuthTokenByOtp({
+      userId: user.id,
+      purpose: "PASSWORD_RESET",
+      otp: resetToken.otp || "",
+    });
+    expect(exhausted.ok).toBe(false);
+
+    // Issue fresh token and succeed, then revoke all sessions
+    const freshToken = await issueAuthToken({
+      userId: user.id,
+      purpose: "PASSWORD_RESET",
+      ttlMinutes: 15,
+      withOtp: true,
+    });
+    const success = await consumeAuthTokenByOtp({
+      userId: user.id,
+      purpose: "PASSWORD_RESET",
+      otp: freshToken.otp || "",
+    });
+    expect(success.ok).toBe(true);
+
+    await revokeAllUserSessions(user.id);
+    expect(await getSessionFromToken(sess.token)).toBeNull();
+  });
+
+  it("enforces database-backed rate limiting and signed CSRF tokens", async () => {
+    const key = `test:rl:${Date.now()}`;
+    createdIds.rateKeys.push(key);
+
+    const r1 = await consumeRateLimit({ key, limit: 2, windowSeconds: 60, blockSeconds: 60 });
+    const r2 = await consumeRateLimit({ key, limit: 2, windowSeconds: 60, blockSeconds: 60 });
+    const r3 = await consumeRateLimit({ key, limit: 2, windowSeconds: 60, blockSeconds: 60 });
+
+    expect(r1.allowed).toBe(true);
+    expect(r2.allowed).toBe(true);
+    expect(r3.allowed).toBe(false);
+    expect(r3.retryAfterSeconds).toBeGreaterThan(0);
+
+    const csrf = createCsrfToken();
+    expect(isValidCsrfToken(csrf)).toBe(true);
+    expect(isValidCsrfToken(`${csrf}tampered`)).toBe(false);
   });
 
   it("enforces strictly 2 authenticated roles (ADMIN, EMPLOYEE) alongside unauthenticated public viewers", async () => {
@@ -97,11 +311,9 @@ describe("USA Pharma Security & Governance Tests", () => {
     });
     expect(visibleDraft).toBeNull();
 
-    // Verify permanent deletion removes product cleanly
     await prisma.product.delete({ where: { id: draft.id } });
     createdIds.products = createdIds.products.filter((pid) => pid !== draft.id);
-    const deletedCheck = await prisma.product.findUnique({ where: { id: draft.id } });
-    expect(deletedCheck).toBeNull();
+    expect(await prisma.product.findUnique({ where: { id: draft.id } })).toBeNull();
   });
 
   it("supports admin editing and cascading deletion of employees and doctors/chemists", async () => {
@@ -114,7 +326,7 @@ describe("USA Pharma Security & Governance Tests", () => {
         email: `temp.emp.${Date.now()}@usapharma.co.in`,
         employeeCode: `TMP-${Date.now()}`,
         name: "Temp Officer",
-        passwordHash: hashPassword("TempPass@2026"),
+        passwordHash: await hashPassword("TempPass@2026"),
         roleId: empRole.id,
       },
     });
@@ -158,9 +370,7 @@ describe("USA Pharma Security & Governance Tests", () => {
     });
     expect(valid.success).toBe(true);
 
-    const emp = await prisma.employeeProfile.findFirst({
-      include: { user: true },
-    });
+    const emp = await prisma.employeeProfile.findFirst({ include: { user: true } });
     const partner = await prisma.doctorChemist.findFirst();
     expect(emp).not.toBeNull();
     expect(partner).not.toBeNull();

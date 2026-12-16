@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requireApiAuth } from "@/lib/auth";
 
 export async function POST(request: Request) {
-  const guard = await requireApiAuth(["attendance:self"]);
+  const guard = await requireApiAuth(["attendance:self"], request);
   if (!guard.ok) return guard.response;
 
   const profileId = guard.auth.user.employeeProfileId;

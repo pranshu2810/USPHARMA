@@ -6,6 +6,7 @@ import { getSiteContentSection } from "@/lib/site-content";
 import { PublicHeader } from "@/components/PublicHeader";
 import { PublicFooter } from "@/components/PublicFooter";
 import { EnquiryForm } from "@/components/EnquiryForm";
+import { HeroReveal, Reveal } from "@/components/MotionPrimitives";
 
 export const dynamic = "force-dynamic";
 
@@ -32,102 +33,127 @@ export default async function ContactPage({
   ]);
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <PublicHeader />
+    <div className="flex min-h-screen flex-col bg-[#FAFBFD] text-[#0A1628]">
+      <PublicHeader offices={offices} />
 
-      <main className="flex-1 py-12 sm:py-16">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="max-w-2xl">
-            <p className="text-xs font-bold uppercase tracking-wider text-blue-700">
-              Contact &amp; Business Enquiries
-            </p>
-            <h1 className="text-gradient-brand mt-2 text-3xl font-extrabold tracking-tight sm:text-5xl">
-              Get in Touch with USA Pharma
-            </h1>
-            <p className="mt-3 text-base font-medium text-slate-700">{offices.enquiryPrompt}</p>
+      <main className="flex-1">
+        <section className="editorial-grid border-b border-slate-200/75 bg-white py-14 sm:py-20">
+          <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
+            <HeroReveal delay={0.04} y={12}>
+              <div className="inline-flex items-center gap-2.5">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" aria-hidden="true" />
+                <span className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-blue-700">
+                  Contact &amp; Business Enquiries
+                </span>
+              </div>
+            </HeroReveal>
+
+            <HeroReveal delay={0.12} y={16}>
+              <h1 className="mt-4 max-w-3xl text-4xl font-semibold leading-[1.08] tracking-[-0.035em] text-[#0A1628] sm:text-5xl">
+                Get in Touch with USA Pharma
+              </h1>
+            </HeroReveal>
+
+            <HeroReveal delay={0.18} y={12}>
+              <p className="mt-4 max-w-2xl text-base leading-[1.7] text-slate-600">
+                {offices.enquiryPrompt}
+              </p>
+            </HeroReveal>
           </div>
+        </section>
 
-          <div className="mt-10 grid gap-8 lg:grid-cols-12">
+        <section className="py-14 sm:py-20">
+          <div className="mx-auto grid max-w-7xl gap-10 px-5 sm:px-8 lg:grid-cols-12 lg:px-10">
+            {/* Architectural Offices Column */}
             <div className="space-y-6 lg:col-span-5">
-              <div className="glass-panel rounded-3xl p-7 space-y-6">
-                <h2 className="text-lg font-extrabold text-slate-900">
-                  Office &amp; Contact Details
-                </h2>
+              <Reveal>
+                <div className="editorial-navy rounded-2xl p-8 text-white sm:p-9">
+                  <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-emerald-400">
+                    Corporate Presence
+                  </p>
+                  <h2 className="mt-2.5 text-2xl font-semibold tracking-tight text-white">
+                    Offices &amp; Contact Desk
+                  </h2>
 
-                <div className="flex items-start gap-3.5">
-                  <div className="rounded-xl bg-[#0F172A] p-2.5 text-white shadow-sm">
-                    <MapPin className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold uppercase tracking-wider text-blue-700">
-                      Dehradun Operations
-                    </p>
-                    <p className="mt-1 text-sm font-bold text-slate-900">
-                      {offices.operationsAddress}
-                    </p>
+                  <div className="mt-8 space-y-6">
+                    <div className="flex items-start gap-4 border-b border-white/10 pb-5">
+                      <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-sky-300" strokeWidth={1.6} />
+                      <div>
+                        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-slate-400">
+                          Dehradun Operations
+                        </p>
+                        <p className="mt-1 text-sm font-medium leading-relaxed text-white">
+                          {offices.operationsAddress}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-start gap-4 border-b border-white/10 pb-5">
+                      <Building2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-300" strokeWidth={1.6} />
+                      <div>
+                        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-slate-400">
+                          Head Office
+                        </p>
+                        <p className="mt-1 text-sm font-medium leading-relaxed text-white">
+                          {offices.headOffice}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-start gap-4 border-b border-white/10 pb-5">
+                      <Mail className="mt-0.5 h-5 w-5 shrink-0 text-sky-300" strokeWidth={1.6} />
+                      <div>
+                        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-slate-400">
+                          Email
+                        </p>
+                        <a
+                          href={`mailto:${offices.email}`}
+                          className="mt-1 inline-block font-mono text-sm font-medium text-sky-300 transition-colors hover:text-white"
+                        >
+                          {offices.email}
+                        </a>
+                      </div>
+                    </div>
+
+                    <div className="flex items-start gap-4">
+                      <Clock className="mt-0.5 h-5 w-5 shrink-0 text-slate-300" strokeWidth={1.6} />
+                      <div>
+                        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-slate-400">
+                          Business Hours
+                        </p>
+                        <p className="mt-1 text-sm font-medium text-slate-200">
+                          {offices.businessHours}
+                        </p>
+                      </div>
+                    </div>
                   </div>
                 </div>
-
-                <div className="flex items-start gap-3.5">
-                  <div className="rounded-xl bg-[#1E3A8A] p-2.5 text-white shadow-sm">
-                    <Building2 className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold uppercase tracking-wider text-blue-700">
-                      Head Office
-                    </p>
-                    <p className="mt-1 text-sm font-bold text-slate-900">{offices.headOffice}</p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-3.5">
-                  <div className="rounded-xl bg-[#2563EB] p-2.5 text-white shadow-sm">
-                    <Mail className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold uppercase tracking-wider text-blue-700">
-                      Email
-                    </p>
-                    <a
-                      href={`mailto:${offices.email}`}
-                      className="mt-1 inline-block text-sm font-bold text-blue-700 hover:underline"
-                    >
-                      {offices.email}
-                    </a>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-3.5">
-                  <div className="rounded-xl bg-slate-800 p-2.5 text-white shadow-sm">
-                    <Clock className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold uppercase tracking-wider text-slate-600">
-                      Business Hours
-                    </p>
-                    <p className="mt-1 text-sm font-bold text-slate-900">
-                      {offices.businessHours}
-                    </p>
-                  </div>
-                </div>
-              </div>
+              </Reveal>
             </div>
 
+            {/* Enquiry Form Card */}
             <div className="lg:col-span-7">
-              <div className="glass-panel rounded-3xl p-7 sm:p-9">
-                <h2 className="mb-6 text-xl font-extrabold text-slate-900">Submit an Enquiry</h2>
-                <EnquiryForm
-                  products={products}
-                  initialProductId={sp.product || ""}
-                  initialSubject={sp.subject || ""}
-                />
-              </div>
+              <Reveal delay={0.08}>
+                <div className="editorial-surface rounded-2xl p-7 sm:p-10">
+                  <p className="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-blue-700">
+                    Direct Submission
+                  </p>
+                  <h2 className="mt-2 mb-7 text-2xl font-semibold tracking-tight text-[#0A1628]">
+                    Submit an Enquiry
+                  </h2>
+                  <EnquiryForm
+                    products={products}
+                    initialProductId={sp.product || ""}
+                    initialSubject={sp.subject || ""}
+                  />
+                </div>
+              </Reveal>
             </div>
           </div>
-        </div>
+        </section>
       </main>
 
-      <PublicFooter />
+      <PublicFooter offices={offices} />
     </div>
   );
 }

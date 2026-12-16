@@ -4,7 +4,7 @@ import { saveUploadedProductImage } from "@/lib/upload";
 import { logAudit } from "@/lib/audit";
 
 export async function POST(request: Request) {
-  const guard = await requireApiAuth(["products:write"]);
+  const guard = await requireApiAuth(["products:write"], request);
   if (!guard.ok) return guard.response;
 
   try {

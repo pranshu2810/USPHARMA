@@ -17,7 +17,7 @@ export async function GET() {
 }
 
 export async function PATCH(request: Request) {
-  const guard = await requireApiAuth(["enquiries:write"]);
+  const guard = await requireApiAuth(["enquiries:write"], request);
   if (!guard.ok) return guard.response;
 
   try {
@@ -59,7 +59,7 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const guard = await requireApiAuth(["enquiries:write"]);
+  const guard = await requireApiAuth(["enquiries:write"], request);
   if (!guard.ok) return guard.response;
 
   try {

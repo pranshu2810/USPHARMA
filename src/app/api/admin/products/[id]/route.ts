@@ -35,7 +35,7 @@ export async function PATCH(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const guard = await requireApiAuth(["products:write"]);
+  const guard = await requireApiAuth(["products:write"], request);
   if (!guard.ok) return guard.response;
 
   const { id } = await context.params;
@@ -189,7 +189,7 @@ export async function DELETE(
   const { searchParams } = new URL(request.url);
   const permanent = searchParams.get("permanent") === "true";
 
-  const guard = await requireApiAuth(permanent ? ["products:delete"] : ["products:archive"]);
+  const guard = await requireApiAuth(permanent ? ["products:delete"] : ["products:archive"], request);
   if (!guard.ok) return guard.response;
 
   const { id } = await context.params;

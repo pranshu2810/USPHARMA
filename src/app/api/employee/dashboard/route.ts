@@ -43,7 +43,15 @@ export async function GET() {
         where: { employeeId_monthKey: { employeeId: profileId, monthKey } },
       }),
       prisma.doctorChemist.findMany({
-        where: { isActive: true },
+        where: profileId
+          ? {
+              isActive: true,
+              OR: [
+                ...(guard.auth.user.territoryId ? [{ territoryId: guard.auth.user.territoryId }] : []),
+                { assignments: { some: { employeeId: profileId } } },
+              ],
+            }
+          : { isActive: true },
         orderBy: { name: "asc" },
       }),
       prisma.product.findMany({

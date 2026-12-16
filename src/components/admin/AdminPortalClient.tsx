@@ -20,6 +20,7 @@ import {
 import { AdminProductsTab } from "@/components/admin/AdminProductsTab";
 import { AdminOperationsTab } from "@/components/admin/AdminOperationsTab";
 import { AdminGovernanceTab } from "@/components/admin/AdminGovernanceTab";
+import { apiFetch } from "@/lib/api-client";
 
 interface OverviewData {
   kpis: {
@@ -78,7 +79,7 @@ export function AdminPortalClient({
   }, [loadOverview]);
 
   async function handleLogout() {
-    await fetch("/api/auth/logout", { method: "POST" });
+    await apiFetch("/api/auth/logout", { method: "POST" });
     router.push("/login");
     router.refresh();
   }

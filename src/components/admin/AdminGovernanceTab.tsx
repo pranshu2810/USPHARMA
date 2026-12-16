@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Mail, FileEdit, Shield, Database, Download, Save, Trash2 } from "lucide-react";
 import { PERMISSION_GROUPS } from "@/lib/permissions";
+import { apiFetch } from "@/lib/api-client";
 
 interface EnquiryItem {
   id: string;
@@ -116,7 +117,7 @@ export function AdminGovernanceTab({ permissions }: { permissions: string[] }) {
   }, [loadData]);
 
   async function updateEnquiryStatus(id: string, status: string) {
-    const res = await fetch("/api/admin/enquiries", {
+    const res = await apiFetch("/api/admin/enquiries", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, status }),
@@ -129,7 +130,7 @@ export function AdminGovernanceTab({ permissions }: { permissions: string[] }) {
 
   async function deleteEnquiry(id: string) {
     if (!window.confirm("Delete this customer enquiry?")) return;
-    const res = await fetch(`/api/admin/enquiries?id=${encodeURIComponent(id)}`, {
+    const res = await apiFetch(`/api/admin/enquiries?id=${encodeURIComponent(id)}`, {
       method: "DELETE",
     });
     if (res.ok) {
@@ -151,7 +152,7 @@ export function AdminGovernanceTab({ permissions }: { permissions: string[] }) {
   async function saveCmsSection() {
     try {
       const parsed = JSON.parse(sectionJson);
-      const res = await fetch("/api/admin/content", {
+      const res = await apiFetch("/api/admin/content", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ key: selectedSectionKey, title: sectionTitle, content: parsed }),
@@ -170,7 +171,7 @@ export function AdminGovernanceTab({ permissions }: { permissions: string[] }) {
       ? role.permissionsList.filter((p) => p !== perm)
       : [...role.permissionsList, perm];
 
-    const res = await fetch("/api/admin/roles", {
+    const res = await apiFetch("/api/admin/roles", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ roleId: role.id, permissions: next }),
@@ -182,7 +183,7 @@ export function AdminGovernanceTab({ permissions }: { permissions: string[] }) {
   }
 
   async function createBackup() {
-    const res = await fetch("/api/admin/backups", { method: "POST" });
+    const res = await apiFetch("/api/admin/backups", { method: "POST" });
     const data = await res.json();
     if (!res.ok) return setStatusMsg(data.error || "Backup failed.");
     setStatusMsg(`Database backup created: ${data.backup.name}`);

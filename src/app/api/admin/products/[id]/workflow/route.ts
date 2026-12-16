@@ -9,7 +9,7 @@ export async function POST(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const guard = await requireApiAuth(["products:write", "products:approve", "products:publish", "products:archive"]);
+  const guard = await requireApiAuth(["products:write", "products:approve", "products:publish", "products:archive"], request);
   if (!guard.ok) return guard.response;
 
   const { id } = await context.params;

@@ -1,13 +1,16 @@
 import { PrismaClient } from "@prisma/client";
-import crypto from "node:crypto";
+import { hash as argon2Hash } from "@node-rs/argon2";
 import { DEFAULT_ROLE_PERMISSIONS } from "../src/lib/permissions";
 
 const prisma = new PrismaClient();
 
-function hashPassword(password: string): string {
-  const salt = crypto.randomBytes(16).toString("hex");
-  const derived = crypto.scryptSync(password, salt, 64).toString("hex");
-  return `scrypt$${salt}$${derived}`;
+async function hashPassword(password: string): Promise<string> {
+  return argon2Hash(password, {
+    algorithm: 2, // Argon2id
+    memoryCost: 19456,
+    timeCost: 2,
+    parallelism: 1,
+  });
 }
 
 async function main() {
@@ -94,20 +97,53 @@ async function main() {
     territories[t.code] = upserted.id;
   }
 
-  // 3. Seed Users & Employee Profiles
-  const adminUser = await prisma.user.upsert({
-    where: { email: "admin@usapharma.co.in" },
-    update: { name: "USA Pharma Admin", roleId: roles.ADMIN, isActive: true },
-    create: {
-      email: "admin@usapharma.co.in",
-      employeeCode: "ADMIN-001",
-      name: "USA Pharma Admin",
-      phone: "+91-98000-00001",
-      passwordHash: hashPassword("Admin@UsaPharma2026!"),
-      roleId: roles.ADMIN,
-      isActive: true,
-    },
-  });
+  // 3. Seed Users & Employee Profiles (Zero hardcoded credentials in code)
+  const adminEmail = (process.env.SEED_ADMIN_EMAIL || "admin@usapharma.co.in").trim().toLowerCase();
+  const envAdminPassword = process.env.SEED_ADMIN_PASSWORD?.trim();
+  const envEmployeePassword = process.env.SEED_EMPLOYEE_PASSWORD?.trim();
+  const existingAdmin = await prisma.user.findUnique({ where: { email: adminEmail } });
+
+  const adminPasswordHash = envAdminPassword ? await hashPassword(envAdminPassword) : null;
+  const nowTs = new Date();
+
+  const adminUser = existingAdmin
+    ? await prisma.user.update({
+        where: { id: existingAdmin.id },
+        data: {
+          name: "USA Pharma Admin",
+          roleId: roles.ADMIN,
+          ...(adminPasswordHash
+            ? {
+                passwordHash: adminPasswordHash,
+                status: "ACTIVE",
+                isActive: true,
+                emailVerifiedAt: existingAdmin.emailVerifiedAt ?? nowTs,
+                activatedAt: existingAdmin.activatedAt ?? nowTs,
+              }
+            : {}),
+        },
+      })
+    : await prisma.user.create({
+        data: {
+          email: adminEmail,
+          employeeCode: "ADMIN-001",
+          name: "USA Pharma Admin",
+          phone: "+91-98000-00001",
+          passwordHash: adminPasswordHash,
+          roleId: roles.ADMIN,
+          status: adminPasswordHash ? "ACTIVE" : "INVITED",
+          isActive: Boolean(adminPasswordHash),
+          emailVerifiedAt: adminPasswordHash ? nowTs : null,
+          activatedAt: adminPasswordHash ? nowTs : null,
+          invitedAt: adminPasswordHash ? null : nowTs,
+        },
+      });
+
+  if (!existingAdmin && !adminPasswordHash) {
+    console.warn(
+      `[Seed] Created ${adminEmail} in INVITED state without a default password. Run "npm run db:bootstrap-admin" with BOOTSTRAP_ADMIN_EMAIL / BOOTSTRAP_ADMIN_PASSWORD to activate.`
+    );
+  }
 
   // Remove secondary split manager seed user if present so only Admin + Employees exist
   await prisma.user.deleteMany({
@@ -150,21 +186,43 @@ async function main() {
     },
   ];
 
+  const empPasswordHash = envEmployeePassword ? await hashPassword(envEmployeePassword) : null;
   const empProfiles: Record<string, string> = {};
   for (const emp of employeeSeeds) {
-    const user = await prisma.user.upsert({
-      where: { email: emp.email },
-      update: { name: emp.name, phone: emp.phone, roleId: roles.EMPLOYEE, isActive: true },
-      create: {
-        email: emp.email,
-        employeeCode: emp.employeeCode,
-        name: emp.name,
-        phone: emp.phone,
-        passwordHash: hashPassword("Employee@UsaPharma2026!"),
-        roleId: roles.EMPLOYEE,
-        isActive: true,
-      },
-    });
+    const existingEmpUser = await prisma.user.findUnique({ where: { email: emp.email } });
+    const user = existingEmpUser
+      ? await prisma.user.update({
+          where: { id: existingEmpUser.id },
+          data: {
+            name: emp.name,
+            phone: emp.phone,
+            roleId: roles.EMPLOYEE,
+            ...(empPasswordHash
+              ? {
+                  passwordHash: empPasswordHash,
+                  status: "ACTIVE",
+                  isActive: true,
+                  emailVerifiedAt: existingEmpUser.emailVerifiedAt ?? nowTs,
+                  activatedAt: existingEmpUser.activatedAt ?? nowTs,
+                }
+              : {}),
+          },
+        })
+      : await prisma.user.create({
+          data: {
+            email: emp.email,
+            employeeCode: emp.employeeCode,
+            name: emp.name,
+            phone: emp.phone,
+            passwordHash: empPasswordHash,
+            roleId: roles.EMPLOYEE,
+            status: empPasswordHash ? "ACTIVE" : "INVITED",
+            isActive: Boolean(empPasswordHash),
+            emailVerifiedAt: empPasswordHash ? nowTs : null,
+            activatedAt: empPasswordHash ? nowTs : null,
+            invitedAt: empPasswordHash ? null : nowTs,
+          },
+        });
     const profile = await prisma.employeeProfile.upsert({
       where: { userId: user.id },
       update: {

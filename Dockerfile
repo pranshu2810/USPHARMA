@@ -9,7 +9,8 @@ FROM base AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-RUN npx prisma generate
+ARG PRISMA_SCHEMA=prisma/schema.postgresql.prisma
+RUN npx prisma generate --schema=${PRISMA_SCHEMA}
 RUN npm run build
 
 FROM base AS runner

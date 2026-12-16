@@ -9,19 +9,28 @@
     "start": "next start",
     "lint": "next lint",
     "db:generate": "prisma generate",
+    "db:generate:pg": "prisma generate --schema prisma/schema.postgresql.prisma",
     "db:push": "prisma db push",
     "db:migrate": "prisma migrate dev",
+    "db:migrate:deploy": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
+    "db:bootstrap-admin": "tsx scripts/bootstrap-admin.ts",
     "db:backup": "tsx scripts/backup-db.ts",
     "test": "vitest run",
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@node-rs/argon2": "^2.2.2",
     "@prisma/client": "^6.6.0",
+    "@types/nodemailer": "^8.0.2",
+    "@types/three": "^0.187.0",
+    "framer-motion": "^15.0.3",
     "lucide-react": "^0.475.0",
     "next": "^15.3.0",
+    "nodemailer": "^10.6.7",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "three": "^0.187.0",
     "zod": "^3.24.2"
   },
   "devDependencies": {

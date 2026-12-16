@@ -19,6 +19,7 @@ import {
   Award,
   ArrowUpRight,
 } from "lucide-react";
+import { apiFetch } from "@/lib/api-client";
 
 interface EmployeeDashboardData {
   profile: {
@@ -149,7 +150,7 @@ export function EmployeePortalClient() {
 
   async function handleAttendance(action: "CHECK_IN" | "CHECK_OUT") {
     try {
-      const res = await fetch("/api/employee/attendance", {
+      const res = await apiFetch("/api/employee/attendance", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -179,7 +180,7 @@ export function EmployeePortalClient() {
     setToast(null);
 
     try {
-      const res = await fetch("/api/employee/visit-reports", {
+      const res = await apiFetch("/api/employee/visit-reports", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -222,7 +223,7 @@ export function EmployeePortalClient() {
   }
 
   async function handleLogout() {
-    await fetch("/api/auth/logout", { method: "POST" });
+    await apiFetch("/api/auth/logout", { method: "POST" });
     router.push("/login");
     router.refresh();
   }

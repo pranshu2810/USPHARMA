@@ -1,0 +1,375 @@
+﻿generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Role {
+  id          String   @id @default(cuid())
+  code        String   @unique // ADMIN, EMPLOYEE
+  name        String
+  description String?
+  permissions String   // JSON array of permission strings
+  isSystem    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  users       User[]
+}
+
+model User {
+  id                   String            @id @default(cuid())
+  email                String            @unique
+  employeeCode         String?           @unique
+  name                 String
+  phone                String?
+  passwordHash         String?
+  roleId               String
+  role                 Role              @relation(fields: [roleId], references: [id])
+  status               String            @default("ACTIVE") // INVITED, ACTIVE, SUSPENDED, DEACTIVATED
+  isActive             Boolean           @default(true)
+  emailVerifiedAt      DateTime?
+  invitedAt            DateTime?
+  activatedAt          DateTime?
+  suspendedAt          DateTime?
+  deactivatedAt        DateTime?
+  failedLoginAttempts  Int               @default(0)
+  lockedUntil          DateTime?
+  tokenVersion         Int               @default(1)
+  lastLoginAt          DateTime?
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+  sessions             Session[]
+  authTokens           AuthToken[]
+  employeeProfile      EmployeeProfile?
+  auditLogs            AuditLog[]
+  productAuditLogs     ProductAuditLog[]
+  approvedProducts     Product[]         @relation("ProductApprover")
+  reviewedVisitReports VisitReport[]     @relation("VisitReportReviewer")
+  updatedSiteContents  SiteContent[]     @relation("SiteContentUpdater")
+
+  @@index([status, isActive])
+}
+
+model AuthToken {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  purpose     String    // ACCOUNT_INVITE, EMAIL_VERIFY, PASSWORD_RESET, LOGIN_OTP
+  tokenHash   String    @unique
+  otpHash     String?
+  attempts    Int       @default(0)
+  maxAttempts Int       @default(5)
+  expiresAt   DateTime
+  usedAt      DateTime?
+  ipAddress   String?
+  userAgent   String?
+  createdAt   DateTime  @default(now())
+
+  @@index([userId, purpose])
+  @@index([expiresAt])
+}
+
+model RateLimitBucket {
+  id           String    @id @default(cuid())
+  bucketKey    String    @unique
+  count        Int       @default(0)
+  windowStart  DateTime  @default(now())
+  expiresAt    DateTime
+  blockedUntil DateTime?
+  updatedAt    DateTime  @updatedAt
+
+  @@index([expiresAt])
+}
+
+model Session {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  revokedAt DateTime?
+  userAgent String?
+  ipAddress String?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  entityType String
+  entityId   String
+  action     String
+  summary    String
+  metadata   String?  // JSON string
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+model Product {
+  id                     String              @id @default(cuid())
+  slug                   String              @unique
+  sku                    String?             @unique
+  name                   String
+  genericName            String?
+  productType            String?             // e.g., Nutraceutical Product, Allopathic Medicine
+  dosageForm             String              // Tablet, Capsule, Syrup, Powder, Injection, Other
+  category               String              // Medicine, Health Supplement Tablet, etc.
+  packSize               String?             // e.g., 1x10x10
+  mrpLabel               String?             // e.g., â‚¹200 / Strip
+  mrpAmount              Float?              // Numeric price ready for Version 2 ordering
+  gstRate                Float?              // Tax rate ready for Version 2 invoicing
+  shortSummary           String?
+  description            String?
+  indications            String?
+  dosageInstructions     String?
+  sideEffects            String?
+  warnings               String?
+  storageInstructions    String?
+  regulatoryInfo         String?             // FSSAI / Drug License only when company-verified
+  manufacturerInfo       String?
+  isPrescriptionRequired Boolean             @default(false)
+  primaryImageUrl        String?
+  approvalStatus         String              @default("DRAFT") // DRAFT, PENDING_APPROVAL, APPROVED, ARCHIVED
+  isPublished            Boolean             @default(false)
+  approvedAt             DateTime?
+  approvedById           String?
+  approvedBy             User?               @relation("ProductApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+  publishedAt            DateTime?
+  version                Int                 @default(1)
+  verificationNote       String?
+  createdById            String?
+  updatedById            String?
+  createdAt              DateTime            @default(now())
+  updatedAt              DateTime            @updatedAt
+  ingredients            ProductIngredient[]
+  images                 ProductImage[]
+  auditLogs              ProductAuditLog[]
+  enquiries              ContactEnquiry[]
+
+  @@index([approvalStatus, isPublished])
+  @@index([dosageForm])
+}
+
+model ProductIngredient {
+  id        String  @id @default(cuid())
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  section   String  @default("Key Ingredients")
+  name      String
+  strength  String?
+  unit      String?
+  sortOrder Int     @default(0)
+
+  @@index([productId, sortOrder])
+}
+
+model ProductImage {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  url       String
+  altText   String
+  isPrimary Boolean  @default(false)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([productId])
+}
+
+model ProductAuditLog {
+  id               String   @id @default(cuid())
+  productId        String
+  product          Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  actorId          String?
+  actor            User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action           String   // CREATED, EDITED, IMAGE_UPLOADED, SUBMITTED_FOR_APPROVAL, APPROVED, REJECTED, PUBLISHED, UNPUBLISHED, ARCHIVED
+  notes            String?
+  previousSnapshot String?  // JSON
+  newSnapshot      String?  // JSON
+  createdAt        DateTime @default(now())
+
+  @@index([productId, createdAt])
+}
+
+model Territory {
+  id             String            @id @default(cuid())
+  code           String            @unique
+  name           String
+  city           String
+  state          String
+  region         String?
+  description    String?
+  isActive       Boolean           @default(true)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  employees      EmployeeProfile[]
+  doctorsChemists DoctorChemist[]
+  assignments    VisitAssignment[]
+}
+
+model EmployeeProfile {
+  id                 String            @id @default(cuid())
+  userId             String            @unique
+  user               User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  territoryId        String?
+  territory          Territory?        @relation(fields: [territoryId], references: [id], onDelete: SetNull)
+  designation        String            @default("Medical Representative")
+  joiningDate        DateTime?
+  dailyVisitTarget   Int               @default(8)
+  monthlyVisitTarget Int               @default(160)
+  managerName        String?
+  isActive           Boolean           @default(true)
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  assignments        VisitAssignment[]
+  visitReports       VisitReport[]
+  attendanceLogs     AttendanceLog[]
+  targets            EmployeeTarget[]
+}
+
+model DoctorChemist {
+  id                 String            @id @default(cuid())
+  type               String            // DOCTOR, CHEMIST, STOCKIST
+  name               String
+  specialtyOrStoreType String?
+  qualification      String?
+  clinicOrFirmName   String?
+  phone              String?
+  email              String?
+  address            String?
+  city               String
+  territoryId        String?
+  territory          Territory?        @relation(fields: [territoryId], references: [id], onDelete: SetNull)
+  registrationNumber String?
+  notes              String?
+  isActive           Boolean           @default(true)
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  assignments        VisitAssignment[]
+  visitReports       VisitReport[]
+
+  @@index([type, isActive])
+  @@index([territoryId])
+}
+
+model VisitAssignment {
+  id              String          @id @default(cuid())
+  employeeId      String
+  employee        EmployeeProfile @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  doctorChemistId String
+  doctorChemist   DoctorChemist   @relation(fields: [doctorChemistId], references: [id], onDelete: Cascade)
+  territoryId     String?
+  territory       Territory?      @relation(fields: [territoryId], references: [id], onDelete: SetNull)
+  assignedDate    DateTime
+  priority        String          @default("NORMAL") // HIGH, NORMAL, LOW
+  objective       String?
+  status          String          @default("PENDING") // PENDING, SUBMITTED, APPROVED, REJECTED, MISSED
+  assignedById    String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  visitReport     VisitReport?
+
+  @@index([employeeId, assignedDate])
+  @@index([status])
+}
+
+model VisitReport {
+  id               String           @id @default(cuid())
+  assignmentId     String?          @unique
+  assignment       VisitAssignment? @relation(fields: [assignmentId], references: [id], onDelete: SetNull)
+  employeeId       String
+  employee         EmployeeProfile  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  doctorChemistId  String
+  doctorChemist    DoctorChemist    @relation(fields: [doctorChemistId], references: [id], onDelete: Cascade)
+  visitDate        DateTime
+  checkInTime      String?
+  locationNote     String?
+  feedback         String
+  remarks          String?
+  productsDetailed String?          // JSON array of product names/slugs discussed
+  samplesGiven     String?
+  followUpDate     DateTime?
+  approvalStatus   String           @default("PENDING") // PENDING, APPROVED, REJECTED
+  reviewedById     String?
+  reviewedBy       User?            @relation("VisitReportReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt       DateTime?
+  reviewComment    String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  @@index([employeeId, approvalStatus])
+  @@index([approvalStatus, visitDate])
+}
+
+model AttendanceLog {
+  id           String          @id @default(cuid())
+  employeeId   String
+  employee     EmployeeProfile @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  dateKey      String          // YYYY-MM-DD
+  checkInAt    DateTime?
+  checkOutAt   DateTime?
+  status       String          @default("PRESENT") // PRESENT, HALF_DAY, ON_LEAVE, FIELD_WORK
+  workLocation String?
+  notes        String?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  @@unique([employeeId, dateKey])
+  @@index([dateKey])
+}
+
+model EmployeeTarget {
+  id                  String          @id @default(cuid())
+  employeeId          String
+  employee            EmployeeProfile @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  monthKey            String          // YYYY-MM
+  plannedVisitsTarget Int             @default(160)
+  doctorVisitsTarget  Int             @default(100)
+  chemistVisitsTarget Int             @default(60)
+  notes               String?
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  @@unique([employeeId, monthKey])
+}
+
+model SiteContent {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  title       String
+  content     String   // JSON payload
+  updatedById String?
+  updatedBy   User?    @relation("SiteContentUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedAt   DateTime @updatedAt
+}
+
+model ContactEnquiry {
+  id            String    @id @default(cuid())
+  name          String
+  email         String
+  phone         String?
+  organization  String?
+  enquiryType   String    @default("GENERAL") // GENERAL, BUSINESS_PARTNERSHIP, PRODUCT_ENQUIRY, QUALITY_REGULATORY
+  productId     String?
+  product       Product?  @relation(fields: [productId], references: [id], onDelete: SetNull)
+  subject       String
+  message       String
+  status        String    @default("NEW") // NEW, IN_REVIEW, RESPONDED, CLOSED
+  assignedToId  String?
+  internalNotes String?
+  respondedAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([status, createdAt])
+}

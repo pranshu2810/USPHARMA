@@ -26,7 +26,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const guard = await requireApiAuth(["products:write"]);
+  const guard = await requireApiAuth(["products:write"], request);
   if (!guard.ok) return guard.response;
 
   try {

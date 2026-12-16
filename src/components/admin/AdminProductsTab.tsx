@@ -17,6 +17,7 @@ import {
   LayoutGrid,
   List,
 } from "lucide-react";
+import { apiFetch } from "@/lib/api-client";
 
 interface IngredientRow {
   section: string;
@@ -201,7 +202,7 @@ export function AdminProductsTab({ permissions }: { permissions: string[] }) {
     try {
       const fd = new FormData();
       fd.append("file", file);
-      const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
+      const res = await apiFetch("/api/admin/upload", { method: "POST", body: fd });
       const data = await res.json();
       if (!res.ok) {
         setStatusMsg({ type: "err", text: data.error || "Image upload failed." });
@@ -261,7 +262,7 @@ export function AdminProductsTab({ permissions }: { permissions: string[] }) {
       const url = editing ? `/api/admin/products/${editing.id}` : "/api/admin/products";
       const method = editing ? "PATCH" : "POST";
 
-      const res = await fetch(url, {
+      const res = await apiFetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -296,7 +297,7 @@ export function AdminProductsTab({ permissions }: { permissions: string[] }) {
         ? window.prompt(`Optional audit note for ${action}:`) || undefined
         : undefined;
 
-    const res = await fetch(`/api/admin/products/${productId}/workflow`, {
+    const res = await apiFetch(`/api/admin/products/${productId}/workflow`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action, notes }),
@@ -318,7 +319,7 @@ export function AdminProductsTab({ permissions }: { permissions: string[] }) {
     ) {
       return;
     }
-    const res = await fetch(`/api/admin/products/${p.id}?permanent=true`, {
+    const res = await apiFetch(`/api/admin/products/${p.id}?permanent=true`, {
       method: "DELETE",
     });
     const data = await res.json();

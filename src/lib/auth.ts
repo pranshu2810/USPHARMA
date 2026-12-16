@@ -1,29 +1,61 @@
 import crypto from "node:crypto";
+import { hash as argon2Hash, verify as argon2Verify } from "@node-rs/argon2";
 import { cookies, headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { hasAnyPermission, parsePermissions, type Permission } from "@/lib/permissions";
+import { getAppEnvironment } from "@/lib/env";
+import { verifyCsrfProtection } from "@/lib/csrf";
 
 const SESSION_COOKIE_NAME = process.env.SESSION_COOKIE_NAME || "usa_pharma_session";
 const SESSION_TTL_HOURS = Number(process.env.SESSION_TTL_HOURS || "24");
 
-export function hashPassword(password: string): string {
-  const salt = crypto.randomBytes(16).toString("hex");
-  const derived = crypto.scryptSync(password, salt, 64).toString("hex");
-  return `scrypt$${salt}$${derived}`;
+const ARGON2_OPTIONS = {
+  algorithm: 2 as const, // Argon2id
+  memoryCost: 19456, // 19 MiB (OWASP minimum recommended for Argon2id)
+  timeCost: 2,
+  parallelism: 1,
+};
+
+// Dummy Argon2id hash used to keep timing consistent when user does not exist or has no password yet
+const DUMMY_ARGON2_HASH =
+  "$argon2id$v=19$m=19456,t=2,p=1$c29tZXNhbHR2YWx1ZTEyMw$8L2F9x8sY2xM3kP9nW4qR6tY8vZ1bC3dE5fG7hJ9kL0";
+
+export async function hashPassword(password: string): Promise<string> {
+  return argon2Hash(password, ARGON2_OPTIONS);
 }
 
-export function verifyPassword(password: string, storedHash: string): boolean {
-  const parts = storedHash.split("$");
-  if (parts.length !== 3 || parts[0] !== "scrypt") {
-    return false;
+export async function verifyPassword(
+  password: string,
+  storedHash: string | null | undefined
+): Promise<{ valid: boolean; needsRehash: boolean }> {
+  if (!storedHash) {
+    await argon2Verify(DUMMY_ARGON2_HASH, password).catch(() => false);
+    return { valid: false, needsRehash: false };
   }
-  const [, salt, expectedHex] = parts;
-  if (!salt || !expectedHex) return false;
-  const derived = crypto.scryptSync(password, salt, 64);
-  const expected = Buffer.from(expectedHex, "hex");
-  if (derived.length !== expected.length) return false;
-  return crypto.timingSafeEqual(derived, expected);
+
+  if (storedHash.startsWith("$argon2")) {
+    try {
+      const valid = await argon2Verify(storedHash, password);
+      return { valid, needsRehash: false };
+    } catch {
+      return { valid: false, needsRehash: false };
+    }
+  }
+
+  // Backward-compatible verification for legacy scrypt hashes (auto-rehashed on login)
+  const parts = storedHash.split("$");
+  if (parts.length === 3 && parts[0] === "scrypt") {
+    const [, salt, expectedHex] = parts;
+    if (!salt || !expectedHex) return { valid: false, needsRehash: false };
+    const derived = crypto.scryptSync(password, salt, 64);
+    const expected = Buffer.from(expectedHex, "hex");
+    if (derived.length !== expected.length) return { valid: false, needsRehash: false };
+    const valid = crypto.timingSafeEqual(derived, expected);
+    return { valid, needsRehash: valid };
+  }
+
+  return { valid: false, needsRehash: false };
 }
 
 export function generateSessionToken(): string {
@@ -40,6 +72,8 @@ export interface AuthSessionUser {
   employeeCode: string | null;
   name: string;
   phone: string | null;
+  status: string;
+  emailVerifiedAt: string | null;
   roleCode: string;
   roleName: string;
   permissions: string[];
@@ -73,6 +107,19 @@ export async function createUserSession(
   });
 
   return { token, expiresAt };
+}
+
+export async function revokeAllUserSessions(userId: string): Promise<void> {
+  await prisma.$transaction([
+    prisma.session.updateMany({
+      where: { userId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    }),
+    prisma.user.update({
+      where: { id: userId },
+      data: { tokenVersion: { increment: 1 } },
+    }),
+  ]);
 }
 
 export async function getRequestClientMeta(): Promise<{ userAgent: string | null; ipAddress: string | null }> {
@@ -109,7 +156,7 @@ export async function getSessionFromToken(rawToken: string | undefined | null): 
   if (!session) return null;
   if (session.revokedAt !== null) return null;
   if (session.expiresAt <= new Date()) return null;
-  if (!session.user.isActive) return null;
+  if (!session.user.isActive || session.user.status !== "ACTIVE") return null;
 
   return {
     sessionId: session.id,
@@ -119,6 +166,8 @@ export async function getSessionFromToken(rawToken: string | undefined | null): 
       employeeCode: session.user.employeeCode,
       name: session.user.name,
       phone: session.user.phone,
+      status: session.user.status,
+      emailVerifiedAt: session.user.emailVerifiedAt?.toISOString() ?? null,
       roleCode: session.user.role.code,
       roleName: session.user.role.name,
       permissions: parsePermissions(session.user.role.permissions),
@@ -138,6 +187,9 @@ export async function getCurrentSession(): Promise<AuthContext | null> {
 
 async function isHttpsRequest(): Promise<boolean> {
   if (process.env.FORCE_SECURE_COOKIES === "true") return true;
+  if (getAppEnvironment() === "production" && process.env.FORCE_INSECURE_LOCAL_COOKIES !== "true") {
+    return true;
+  }
   try {
     const hdrs = await headers();
     const proto = hdrs.get("x-forwarded-proto");
@@ -188,13 +240,25 @@ export async function revokeCurrentSession(): Promise<void> {
 }
 
 export async function requireApiAuth(
-  requiredAny?: (Permission | string)[]
+  requiredAny?: (Permission | string)[],
+  request?: Request
 ): Promise<{ ok: true; auth: AuthContext } | { ok: false; response: NextResponse }> {
+  if (request && ["POST", "PUT", "PATCH", "DELETE"].includes(request.method.toUpperCase())) {
+    const csrf = await verifyCsrfProtection(request);
+    if (!csrf.ok) return csrf;
+  }
+
   const auth = await getCurrentSession();
   if (!auth) {
     return {
       ok: false,
       response: NextResponse.json({ error: "Authentication required" }, { status: 401 }),
+    };
+  }
+  if (auth.user.status !== "ACTIVE") {
+    return {
+      ok: false,
+      response: NextResponse.json({ error: "Account is not active" }, { status: 403 }),
     };
   }
   if (requiredAny && requiredAny.length > 0 && !hasAnyPermission(auth.user.permissions, requiredAny)) {

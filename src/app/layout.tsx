@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import Script from "next/script";
+import { MotionProvider } from "@/components/MotionPrimitives";
 import "./globals.css";
 
 const inter = Inter({
@@ -67,8 +68,8 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${inter.variable} ${jakarta.variable} ${mono.variable}`}>
-      <body className="min-h-screen bg-white text-slate-900 antialiased">
-        {children}
+      <body className="min-h-screen bg-[#FAFBFD] text-[#0A1628] antialiased">
+        <MotionProvider>{children}</MotionProvider>
         {gaId ? (
           <>
             <Script

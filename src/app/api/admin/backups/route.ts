@@ -65,8 +65,8 @@ export async function GET(request: Request) {
   });
 }
 
-export async function POST() {
-  const guard = await requireApiAuth(["backups:manage"]);
+export async function POST(request: Request) {
+  const guard = await requireApiAuth(["backups:manage"], request);
   if (!guard.ok) return guard.response;
 
   const sqlitePath = getSqlitePath();

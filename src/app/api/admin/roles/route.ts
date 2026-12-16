@@ -30,7 +30,7 @@ export async function GET() {
 }
 
 export async function PATCH(request: Request) {
-  const guard = await requireApiAuth(["roles:manage"]);
+  const guard = await requireApiAuth(["roles:manage"], request);
   if (!guard.ok) return guard.response;
 
   try {

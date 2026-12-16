@@ -1,71 +1,60 @@
-# USA Pharma — Commercial Deployment, SEO & Version 2 Guide
+# USA Pharma — Production Deployment, Email Auth, Storage & SEO Guide
 
-## 1. Client Ownership & Self-Hosting Model
-USA Pharma retains full ownership and administrative control over:
-- Domain & DNS (`usapharma.co.in`)
-- Source code repository (Next.js + Prisma + TypeScript)
-- Relational Database & uploaded media (`storage/uploads`)
-- Automated backups (`storage/backups`)
+## 1. Environments & Configuration Files
+Separate configuration templates are included in the repository:
+- **Development**: `.env.example` → copy to `.env` (`SQLite`, `APP_ENV="development"`).
+- **Staging**: `.env.staging.example` → deploy as `.env.staging` (`PostgreSQL`, `APP_ENV="staging"`, `FORCE_STRICT_SECRETS="true"`, `FORCE_SECURE_COOKIES="true"`).
+- **Production**: `.env.production.example` → deploy as `.env.production` (`PostgreSQL`, `APP_ENV="production"`, strict CORS `ALLOWED_ORIGINS`, HTTPS cookies, transactional email).
+
+Generate a strong 256-bit `AUTH_TOKEN_SECRET`:
+```bash
+openssl rand -hex 32
+```
 
 ---
 
-## 2. Production Deployment (VPS / Docker / Cloud)
-
-### Option A: Node.js + PostgreSQL on Ubuntu VPS
-1. Provision a PostgreSQL 16 database (`usapharma_prod`).
-2. In `prisma/schema.prisma`, change `provider = "sqlite"` to `provider = "postgresql"`.
-3. Configure `.env` in production:
-   ```env
-   DATABASE_URL="postgresql://usapharma:STRONG_PASSWORD@localhost:5432/usapharma_prod?schema=public"
-   NEXT_PUBLIC_SITE_URL="https://usapharma.co.in"
-   UPLOAD_STORAGE_DIR="/var/lib/usapharma/uploads"
-   BACKUP_STORAGE_DIR="/var/lib/usapharma/backups"
-   ```
-4. Build and start:
+## 2. Production Database & Migrations (PostgreSQL 16)
+1. Provision a managed PostgreSQL 16 instance (or use the `postgres` service in `docker-compose.yml`).
+2. Use `prisma/schema.postgresql.prisma` for PostgreSQL builds:
    ```bash
-   npm ci
-   npx prisma generate
-   npx prisma migrate deploy
-   npm run db:seed
-   npm run build
-   npm run start
+   npx prisma generate --schema prisma/schema.postgresql.prisma
+   npx prisma db push --schema prisma/schema.postgresql.prisma
    ```
-5. Put Nginx or Caddy in front of port `3000` with HTTPS (Let's Encrypt TLS) and `client_max_body_size 10M`.
-
-### Option B: Docker Compose
-Run `docker compose up -d --build` using the included `Dockerfile` and `docker-compose.yml`.
-
----
-
-## 3. Database Backups & Security Checklist
-- **Local / SQLite Mode**: Admins can trigger and download point-in-time snapshots directly from **Admin Portal → Governance → Backups & Audit Logs**, or run `npm run db:backup` via cron.
-- **PostgreSQL Production Mode**: Schedule daily compressed backups on the server:
-  ```bash
-  pg_dump "$DATABASE_URL" | gzip > /var/backups/usapharma-$(date +%F).sql.gz
-  ```
-- **First-Day Security Actions**:
-  1. Sign in as `admin@usapharma.co.in` and rotate all default seeded passwords.
-  2. Review the 6 seeded products in **Admin Portal → Products & Approvals** and add the 7th medicine + upcoming 3–4 formulations when verified data and pack photos are ready.
-  3. Confirm HTTPS is enforced so session cookies carry the `Secure` attribute.
+   *(For SQLite local/single-node deployments, run `npx prisma migrate deploy`.)*
+3. Seed verified master roles, territories, CMS sections, and the 6 verified formulations:
+   ```bash
+   npm run db:seed
+   ```
+4. Provision the first real Administrator account using `BOOTSTRAP_ADMIN_EMAIL` (either with an email activation link or an initial strong password):
+   ```bash
+   BOOTSTRAP_ADMIN_EMAIL="admin@usapharma.co.in" npm run db:bootstrap-admin
+   ```
 
 ---
 
-## 4. Google Search Console & Analytics (GA4) Setup
-1. **Google Search Console**:
-   - Open [Google Search Console](https://search.google.com/search-console) and add property `https://usapharma.co.in`.
-   - Choose **HTML tag** verification, copy the verification token, and set `NEXT_PUBLIC_GSC_VERIFICATION="your-token"` in `.env` (already wired in `src/app/layout.tsx`).
-   - After deployment, submit `https://usapharma.co.in/sitemap.xml` inside Search Console → Sitemaps.
-   - Verify `/robots.txt` confirms `/admin`, `/employee`, `/login`, and `/api/` are disallowed.
-2. **Google Analytics 4 (GA4)**:
-   - Create a GA4 Web Data Stream for `https://usapharma.co.in`.
-   - Set `NEXT_PUBLIC_GA_MEASUREMENT_ID="G-XXXXXXXXXX"` in `.env` and redeploy; `src/app/layout.tsx` loads gtag automatically when configured.
-3. **Branded Search Optimization**:
-   - Target phrases (`USA Pharma`, `USA Pharma Dehradun`, `USA Pharma Products`, verified formulation names) are naturally integrated in page titles, headings, Dehradun/Bangalore address blocks, and `Organization` / `Product` JSON-LD without fabricated claims or ranking guarantees.
+## 3. Transactional Email & Sending-Domain Authentication
+USA Pharma supports **Resend HTTPS API** (`RESEND_API_KEY`) and **SMTP** (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`) via `src/lib/email.ts`.
+
+Before sending live production invitations, OTPs, and password resets from `noreply@usapharma.co.in`:
+1. Verify `usapharma.co.in` (or `mail.usapharma.co.in`) in your transactional email provider (Resend / Postmark / AWS SES / Brevo).
+2. Add the provider-issued DNS records on your domain registrar:
+   - **SPF** (`TXT`): authorize your email provider (`include:amazonses.com` / provider SPF).
+   - **DKIM** (`CNAME` or `TXT`): publish the 2048-bit DKIM signing records provided by your ESP.
+   - **DMARC** (`TXT` at `_dmarc.usapharma.co.in`): start with `v=DMARC1; p=quarantine; rua=mailto:usapharma07@gmail.com; pct=100` and move to `p=reject` after verifying alignment.
+3. Configure `EMAIL_FROM`, `EMAIL_REPLY_TO`, and `ADMIN_ALERT_EMAIL` in `.env.production`.
 
 ---
 
-## 5. Version 2 E-Commerce Expansion Architecture (2–3 Months Later)
-Version 1 deliberately excludes customer registration, shopping cart, checkout, and payment gateways while preparing clean structural seams:
-- **Catalog Readiness**: `Product` already models `sku`, `mrpAmount`, `gstRate`, `packSize`, and `isPublished`.
-- **Additive V2 Models**: Add `CustomerAccount`, `Cart`, `CartItem`, `Order`, `OrderItem`, and `PaymentTransaction` tables referencing `Product.id` via foreign keys without altering V1 field-force or governance workflows.
-- **Route Isolation**: Mount V2 customer APIs under `/api/v2/store/*` and storefront routes under `/account`, `/cart`, and `/checkout`, keeping `/admin` and `/employee` completely isolated.
+## 4. Persistent File Storage, Automated Backups & Monitoring
+- **Persistent Volumes**: `docker-compose.yml` mounts persistent named volumes at `/app/storage/uploads` (uploaded product packaging images served via `/api/files/[filename]`) and `/app/storage/backups`.
+- **Automated Daily Backups**: The `pg_backup` service in `docker-compose.yml` executes compressed `pg_dump` snapshots every 24 hours with 30-day retention. You can also run `npm run db:backup` on a host cron job.
+- **Health Check & Logging**: `/api/health` verifies database connectivity and upload storage readiness without exposing secrets. `src/lib/logger.ts` emits structured JSON logs with automatic redaction of passwords, tokens, OTPs, and API keys.
+- **Reverse Proxy**: Terminate TLS at Nginx/Caddy/Cloudflare in front of port `3000`, enforce HTTPS redirects, and configure `client_max_body_size 10M`.
+
+---
+
+## 5. Google Search Console & Analytics Setup
+1. Set `NEXT_PUBLIC_SITE_URL="https://usapharma.co.in"` and `NEXT_PUBLIC_GSC_VERIFICATION="<token>"` in `.env.production`.
+2. Submit `https://usapharma.co.in/sitemap.xml` in Google Search Console.
+3. Verify `/robots.txt` and response `X-Robots-Tag: noindex, nofollow, noarchive` headers keep `/admin`, `/employee`, `/login`, `/activate`, `/forgot-password`, `/reset-password`, and `/api/` out of search results.
+4. Set `NEXT_PUBLIC_GA_MEASUREMENT_ID="G-XXXXXXXXXX"` to enable GA4 automatically via `src/app/layout.tsx`.

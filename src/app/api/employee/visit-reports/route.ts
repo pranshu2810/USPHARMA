@@ -5,7 +5,7 @@ import { visitReportSubmitSchema } from "@/lib/validators";
 import { logAudit } from "@/lib/audit";
 
 export async function POST(request: Request) {
-  const guard = await requireApiAuth(["visits:self"]);
+  const guard = await requireApiAuth(["visits:self"], request);
   if (!guard.ok) return guard.response;
 
   const profileId = guard.auth.user.employeeProfileId;
@@ -27,6 +27,18 @@ export async function POST(request: Request) {
     const partner = await prisma.doctorChemist.findUnique({ where: { id: d.doctorChemistId } });
     if (!partner) {
       return NextResponse.json({ error: "Doctor or chemist record not found." }, { status: 404 });
+    }
+
+    if (
+      !d.assignmentId &&
+      guard.auth.user.territoryId &&
+      partner.territoryId &&
+      partner.territoryId !== guard.auth.user.territoryId
+    ) {
+      return NextResponse.json(
+        { error: "Selected doctor or chemist belongs to a different territory." },
+        { status: 403 }
+      );
     }
 
     if (d.assignmentId) {

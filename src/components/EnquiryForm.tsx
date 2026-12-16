@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { Send, CheckCircle2, AlertCircle } from "lucide-react";
+import { apiFetch } from "@/lib/api-client";
 
 interface ProductOption {
   id: string;
@@ -37,7 +38,7 @@ export function EnquiryForm({
     setError(null);
 
     try {
-      const res = await fetch("/api/enquiries", {
+      const res = await apiFetch("/api/enquiries", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -72,24 +73,31 @@ export function EnquiryForm({
 
   if (submittedId) {
     return (
-      <div className="rounded-2xl border border-teal-200 bg-teal-50/70 p-8 text-center">
-        <CheckCircle2 className="mx-auto h-12 w-12 text-teal-600" />
-        <h3 className="mt-4 text-xl font-bold text-slate-900">Enquiry Submitted Successfully</h3>
-        <p className="mt-2 text-sm text-slate-700">
+      <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-8 text-center">
+        <CheckCircle2 className="mx-auto h-11 w-11 text-emerald-700" strokeWidth={1.6} />
+        <h3 className="mt-4 text-xl font-semibold text-[#0A1628]">
+          Enquiry Submitted Successfully
+        </h3>
+        <p className="mt-2 text-sm leading-relaxed text-slate-600">
           Thank you for contacting USA Pharma. Your reference ID is{" "}
-          <span className="font-mono font-semibold text-slate-900">{submittedId}</span>. Our
+          <span className="font-mono font-semibold text-[#0A1628]">{submittedId}</span>. Our
           team will review and respond promptly.
         </p>
         <button
           type="button"
           onClick={() => setSubmittedId(null)}
-          className="mt-6 rounded-xl bg-[#0B1F3A] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#13315c]"
+          className="mt-6 rounded-full bg-[#0A1628] px-6 py-2.5 text-xs font-semibold tracking-wide text-white transition hover:bg-[#142B4F]"
         >
           Send Another Enquiry
         </button>
       </div>
     );
   }
+
+  const inputClass =
+    "w-full rounded-xl border border-slate-200 bg-[#FAFBFD] px-4 py-3 text-sm font-medium text-[#0A1628] placeholder:text-slate-400 outline-none transition focus:border-[#0A1628] focus:bg-white focus:ring-2 focus:ring-slate-200/70";
+  const labelClass =
+    "mb-2 block font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-slate-600";
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
@@ -100,71 +108,61 @@ export function EnquiryForm({
         </div>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-5 sm:grid-cols-2">
         <div>
-          <label className="mb-1.5 block text-xs font-extrabold uppercase tracking-wider text-[#0B1F3A]">
-            Full Name *
-          </label>
+          <label className={labelClass}>Full Name *</label>
           <input
             type="text"
             required
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Dr. / Mr. / Ms. Full Name"
-            className="w-full rounded-xl border border-blue-200 bg-white/90 px-3.5 py-2.5 text-sm font-semibold text-[#0B1F3A] placeholder:text-slate-600 outline-none focus:border-[#0F52BA] focus:ring-2 focus:ring-blue-200"
+            className={inputClass}
           />
         </div>
         <div>
-          <label className="mb-1.5 block text-xs font-extrabold uppercase tracking-wider text-[#0B1F3A]">
-            Email Address *
-          </label>
+          <label className={labelClass}>Email Address *</label>
           <input
             type="email"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="name@organization.com"
-            className="w-full rounded-xl border border-blue-200 bg-white/90 px-3.5 py-2.5 text-sm font-semibold text-[#0B1F3A] placeholder:text-slate-600 outline-none focus:border-[#0F52BA] focus:ring-2 focus:ring-blue-200"
+            className={inputClass}
           />
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-5 sm:grid-cols-2">
         <div>
-          <label className="mb-1.5 block text-xs font-extrabold uppercase tracking-wider text-[#0B1F3A]">
-            Phone Number
-          </label>
+          <label className={labelClass}>Phone Number</label>
           <input
             type="tel"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             placeholder="+91-XXXXXXXXXX"
-            className="w-full rounded-xl border border-blue-200 bg-white/90 px-3.5 py-2.5 text-sm font-semibold text-[#0B1F3A] placeholder:text-slate-600 outline-none focus:border-[#0F52BA] focus:ring-2 focus:ring-blue-200"
+            className={inputClass}
           />
         </div>
         <div>
-          <label className="mb-1.5 block text-xs font-extrabold uppercase tracking-wider text-[#0B1F3A]">
-            Clinic / Pharmacy / Firm Name
-          </label>
+          <label className={labelClass}>Clinic / Pharmacy / Firm Name</label>
           <input
             type="text"
             value={organization}
             onChange={(e) => setOrganization(e.target.value)}
             placeholder="Optional organization name"
-            className="w-full rounded-xl border border-blue-200 bg-white/90 px-3.5 py-2.5 text-sm font-semibold text-[#0B1F3A] placeholder:text-slate-600 outline-none focus:border-[#0F52BA] focus:ring-2 focus:ring-blue-200"
+            className={inputClass}
           />
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-5 sm:grid-cols-2">
         <div>
-          <label className="mb-1.5 block text-xs font-extrabold uppercase tracking-wider text-[#0B1F3A]">
-            Enquiry Category *
-          </label>
+          <label className={labelClass}>Enquiry Category *</label>
           <select
             value={enquiryType}
             onChange={(e) => setEnquiryType(e.target.value as typeof enquiryType)}
-            className="w-full rounded-xl border border-blue-200 bg-white/90 px-3.5 py-2.5 text-sm font-bold text-[#0B1F3A] outline-none focus:border-[#0F52BA] focus:ring-2 focus:ring-blue-200"
+            className={inputClass}
           >
             <option value="GENERAL">General Corporate Enquiry</option>
             <option value="BUSINESS_PARTNERSHIP">Stockist / Distribution Partnership</option>
@@ -173,13 +171,11 @@ export function EnquiryForm({
           </select>
         </div>
         <div>
-          <label className="mb-1.5 block text-xs font-extrabold uppercase tracking-wider text-[#0B1F3A]">
-            Related Product (Optional)
-          </label>
+          <label className={labelClass}>Related Product (Optional)</label>
           <select
             value={productId}
             onChange={(e) => setProductId(e.target.value)}
-            className="w-full rounded-xl border border-blue-200 bg-white/90 px-3.5 py-2.5 text-sm font-bold text-[#0B1F3A] outline-none focus:border-[#0F52BA] focus:ring-2 focus:ring-blue-200"
+            className={inputClass}
           >
             <option value="">Not specific to one product</option>
             {products.map((p) => (
@@ -192,37 +188,33 @@ export function EnquiryForm({
       </div>
 
       <div>
-        <label className="mb-1.5 block text-xs font-extrabold uppercase tracking-wider text-[#0B1F3A]">
-          Subject *
-        </label>
+        <label className={labelClass}>Subject *</label>
         <input
           type="text"
           required
           value={subject}
           onChange={(e) => setSubject(e.target.value)}
           placeholder="Brief subject of your enquiry"
-          className="w-full rounded-xl border border-blue-200 bg-white/90 px-3.5 py-2.5 text-sm font-semibold text-[#0B1F3A] placeholder:text-slate-600 outline-none focus:border-[#0F52BA] focus:ring-2 focus:ring-blue-200"
+          className={inputClass}
         />
       </div>
 
       <div>
-        <label className="mb-1.5 block text-xs font-extrabold uppercase tracking-wider text-[#0B1F3A]">
-          Message *
-        </label>
+        <label className={labelClass}>Message *</label>
         <textarea
           required
           rows={4}
           value={message}
           onChange={(e) => setMessage(e.target.value)}
           placeholder="Share your location, enquiry details, or distribution territory..."
-          className="w-full rounded-xl border border-blue-200 bg-white/90 px-3.5 py-2.5 text-sm font-semibold text-[#0B1F3A] placeholder:text-slate-600 outline-none focus:border-[#0F52BA] focus:ring-2 focus:ring-blue-200"
+          className={inputClass}
         />
       </div>
 
       <button
         type="submit"
         disabled={submitting}
-        className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#0F172A] to-[#2563EB] px-6 py-3.5 text-sm font-bold text-white shadow-md transition hover:brightness-110 disabled:opacity-60 sm:w-auto"
+        className="inline-flex w-full items-center justify-center gap-2.5 rounded-full bg-[#0A1628] px-7 py-3.5 text-sm font-medium tracking-wide text-white transition hover:bg-[#142B4F] disabled:opacity-60 sm:w-auto"
       >
         <Send className="h-4 w-4" />
         {submitting ? "Submitting Enquiry..." : "Submit Business Enquiry"}

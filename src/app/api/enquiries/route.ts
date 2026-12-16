@@ -1,9 +1,33 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { contactEnquirySchema } from "@/lib/validators";
+import { getRequestClientMeta } from "@/lib/auth";
+import { consumeRateLimit } from "@/lib/rate-limit";
+import { verifyCsrfProtection } from "@/lib/csrf";
+import { getEmailConfig } from "@/lib/env";
+import { buildEnquiryAlertEmail } from "@/lib/email-templates";
+import { sendTransactionalEmail } from "@/lib/email";
+import { logger } from "@/lib/logger";
 
 export async function POST(request: Request) {
   try {
+    const csrf = await verifyCsrfProtection(request);
+    if (!csrf.ok) return csrf.response;
+
+    const meta = await getRequestClientMeta();
+    const ipLimit = await consumeRateLimit({
+      key: `enquiry:ip:${meta.ipAddress || "unknown"}`,
+      limit: 8,
+      windowSeconds: 900,
+      blockSeconds: 900,
+    });
+    if (!ipLimit.allowed) {
+      return NextResponse.json(
+        { error: "Too many enquiries submitted recently. Please try again later." },
+        { status: 429, headers: { "Retry-After": String(ipLimit.retryAfterSeconds) } }
+      );
+    }
+
     const body = await request.json();
     const parsed = contactEnquirySchema.safeParse(body);
     if (!parsed.success) {
@@ -27,7 +51,7 @@ export async function POST(request: Request) {
     const enquiry = await prisma.contactEnquiry.create({
       data: {
         name: data.name,
-        email: data.email,
+        email: data.email.toLowerCase(),
         phone: data.phone || null,
         organization: data.organization || null,
         enquiryType: data.enquiryType,
@@ -38,6 +62,25 @@ export async function POST(request: Request) {
       },
     });
 
+    const emailCfg = getEmailConfig();
+    const alertEmail = buildEnquiryAlertEmail({
+      enquiryId: enquiry.id,
+      name: enquiry.name,
+      email: enquiry.email,
+      phone: enquiry.phone,
+      organization: enquiry.organization,
+      enquiryType: enquiry.enquiryType,
+      subject: enquiry.subject,
+      message: enquiry.message,
+    });
+    await sendTransactionalEmail({
+      to: emailCfg.adminAlertEmail,
+      subject: alertEmail.subject,
+      html: alertEmail.html,
+      text: alertEmail.text,
+      replyTo: enquiry.email,
+    });
+
     return NextResponse.json(
       {
         enquiry: { id: enquiry.id, status: enquiry.status, createdAt: enquiry.createdAt },
@@ -46,7 +89,7 @@ export async function POST(request: Request) {
       { status: 201 }
     );
   } catch (error) {
-    console.error("Enquiry submit error:", error);
+    logger.error("enquiry_submit_exception", { error: error instanceof Error ? error.message : String(error) });
     return NextResponse.json({ error: "Unable to submit enquiry." }, { status: 500 });
   }
 }

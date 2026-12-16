@@ -26,6 +26,7 @@ export async function GET(
         "Content-Type": contentType,
         "Content-Length": String(data.length),
         "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'; sandbox",
         "Cache-Control": "public, max-age=31536000, immutable",
       },
     });

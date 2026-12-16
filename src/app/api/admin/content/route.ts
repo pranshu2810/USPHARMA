@@ -16,7 +16,7 @@ export async function GET() {
 }
 
 export async function PUT(request: Request) {
-  const guard = await requireApiAuth(["content:write"]);
+  const guard = await requireApiAuth(["content:write"], request);
   if (!guard.ok) return guard.response;
 
   try {

@@ -5,8 +5,10 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ShieldCheck, MessageSquarePlus, PackageCheck } from "lucide-react";
 import { prisma } from "@/lib/prisma";
+import { getSiteContentSection } from "@/lib/site-content";
 import { PublicHeader } from "@/components/PublicHeader";
 import { PublicFooter } from "@/components/PublicFooter";
+import { HeroReveal, Reveal } from "@/components/MotionPrimitives";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +34,9 @@ export async function generateMetadata({
     openGraph: {
       title: `${product.name} | USA Pharma`,
       description: product.shortSummary || `${product.name} by USA Pharma`,
-      images: product.primaryImageUrl ? [{ url: product.primaryImageUrl, alt: product.name }] : undefined,
+      images: product.primaryImageUrl
+        ? [{ url: product.primaryImageUrl, alt: product.name }]
+        : undefined,
     },
   };
 }
@@ -43,13 +47,16 @@ export default async function ProductDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const product = await prisma.product.findFirst({
-    where: { slug, approvalStatus: "APPROVED", isPublished: true },
-    include: {
-      ingredients: { orderBy: { sortOrder: "asc" } },
-      images: { orderBy: { sortOrder: "asc" } },
-    },
-  });
+  const [offices, product] = await Promise.all([
+    getSiteContentSection("contact.offices"),
+    prisma.product.findFirst({
+      where: { slug, approvalStatus: "APPROVED", isPublished: true },
+      include: {
+        ingredients: { orderBy: { sortOrder: "asc" } },
+        images: { orderBy: { sortOrder: "asc" } },
+      },
+    }),
+  ]);
 
   if (!product) {
     notFound();
@@ -88,186 +95,215 @@ export default async function ProductDetailPage({
   ].filter((sec) => Boolean(sec.value && sec.value.trim().length > 0));
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <PublicHeader />
+    <div className="flex min-h-screen flex-col bg-[#FAFBFD] text-[#0A1628]">
+      <PublicHeader offices={offices} />
 
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd) }}
       />
 
-      <main className="flex-1 py-10 sm:py-14">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="mb-6 flex items-center gap-2 text-sm font-bold text-slate-800">
+      <main className="flex-1 py-12 sm:py-16">
+        <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
+          {/* Editorial Breadcrumb */}
+          <div className="mb-8 flex items-center gap-3 font-mono text-xs text-slate-500">
             <Link
               href="/products"
-              className="inline-flex items-center gap-1.5 text-blue-700 hover:underline"
+              className="inline-flex items-center gap-1.5 font-medium text-[#0A1628] transition-colors hover:text-blue-700"
             >
-              <ArrowLeft className="h-4 w-4" />
-              Back to Products
+              <ArrowLeft className="h-3.5 w-3.5" />
+              All Formulations
             </Link>
-            <span>/</span>
-            <span className="truncate">{product.name}</span>
+            <span className="text-slate-300">/</span>
+            <span className="truncate uppercase tracking-wider text-slate-600">{product.name}</span>
           </div>
 
-          <div className="glass-panel grid gap-10 rounded-3xl p-6 sm:p-10 lg:grid-cols-12">
+          {/* Primary Showcase Grid */}
+          <div className="editorial-surface grid gap-10 rounded-2xl p-6 sm:p-10 lg:grid-cols-12 lg:gap-12">
+            {/* Large Studio Image Frame */}
             <div className="lg:col-span-5">
-              <div className="flex aspect-square items-center justify-center rounded-2xl border border-slate-200 bg-gradient-to-b from-slate-50 to-white p-8">
-                {product.primaryImageUrl ? (
-                  <Image
-                    src={product.primaryImageUrl}
-                    alt={`${product.name} - USA Pharma`}
-                    width={520}
-                    height={520}
-                    priority
-                    className="max-h-full w-auto object-contain"
-                  />
-                ) : (
-                  <PackageCheck className="h-24 w-24 text-slate-300" />
-                )}
-              </div>
+              <HeroReveal delay={0.04} y={14}>
+                <div className="flex aspect-square items-center justify-center rounded-2xl border border-slate-200/80 bg-[#F4F7FA] p-10">
+                  {product.primaryImageUrl ? (
+                    <Image
+                      src={product.primaryImageUrl}
+                      alt={`${product.name} — USA Pharma`}
+                      width={560}
+                      height={560}
+                      priority
+                      className="max-h-full w-auto object-contain"
+                    />
+                  ) : (
+                    <PackageCheck className="h-24 w-24 text-slate-300" />
+                  )}
+                </div>
+              </HeroReveal>
             </div>
 
+            {/* Editorial Product Specification Column */}
             <div className="flex flex-col lg:col-span-7">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-xl bg-[#0F172A] px-3.5 py-1 text-xs font-bold text-white">
-                  {product.dosageForm}
-                </span>
-                <span className="rounded-xl bg-blue-50 px-3.5 py-1 text-xs font-bold text-blue-800">
-                  {product.category}
-                </span>
-                {product.productType && (
-                  <span className="rounded-xl border border-slate-200 bg-white px-3.5 py-1 text-xs font-bold text-slate-800">
-                    {product.productType}
+              <HeroReveal delay={0.08} y={14}>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className="rounded-full bg-[#0A1628] px-3.5 py-1 font-mono text-[11px] font-medium uppercase tracking-wider text-white">
+                    {product.dosageForm}
                   </span>
+                  <span className="rounded-full border border-blue-200 bg-blue-50/70 px-3.5 py-1 font-mono text-[11px] font-medium uppercase tracking-wider text-blue-800">
+                    {product.category}
+                  </span>
+                  {product.productType && (
+                    <span className="rounded-full border border-emerald-200 bg-emerald-50/70 px-3.5 py-1 font-mono text-[11px] font-medium uppercase tracking-wider text-emerald-800">
+                      {product.productType}
+                    </span>
+                  )}
+                </div>
+
+                <h1 className="mt-5 text-3xl font-semibold tracking-[-0.03em] text-[#0A1628] sm:text-4xl lg:text-[2.65rem]">
+                  {product.name}
+                </h1>
+
+                {product.genericName && (
+                  <p className="mt-2 text-base font-medium text-slate-600">{product.genericName}</p>
                 )}
-              </div>
 
-              <h1 className="text-gradient-brand mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl">
-                {product.name}
-              </h1>
-
-              {product.genericName && (
-                <p className="mt-1 text-base font-semibold text-slate-700">{product.genericName}</p>
-              )}
-
-              {product.shortSummary && (
-                <p className="mt-4 text-base font-medium leading-relaxed text-slate-700">
-                  {product.shortSummary}
-                </p>
-              )}
-
-              <div className="mt-6 grid gap-4 rounded-2xl border border-slate-200 bg-slate-50/90 p-5 sm:grid-cols-3">
-                {product.packSize && (
-                  <div>
-                    <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                      Pack Presentation
-                    </p>
-                    <p className="mt-1 font-mono text-base font-extrabold text-slate-900">
-                      {product.packSize}
-                    </p>
-                  </div>
+                {product.shortSummary && (
+                  <p className="mt-4 max-w-2xl text-base leading-[1.7] text-slate-600">
+                    {product.shortSummary}
+                  </p>
                 )}
-                {product.mrpLabel && (
-                  <div>
-                    <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                      Indicative MRP
-                    </p>
-                    <p className="mt-1 font-mono text-base font-extrabold text-slate-900">
-                      {product.mrpLabel}
-                    </p>
-                  </div>
-                )}
-                {product.sku && (
-                  <div>
-                    <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                      Reference Code
-                    </p>
-                    <p className="mt-1 font-mono text-base font-extrabold text-slate-900">
-                      {product.sku}
-                    </p>
-                  </div>
-                )}
-              </div>
+              </HeroReveal>
 
-              <div className="mt-6 rounded-2xl border border-blue-200 bg-blue-50/70 p-4 text-xs font-semibold leading-relaxed text-slate-800">
-                <div className="flex items-start gap-2.5">
-                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-blue-700" />
+              {/* Architectural Spec Row */}
+              <HeroReveal delay={0.16} y={12}>
+                <div className="mt-8 grid gap-6 border-y border-slate-200/80 py-6 sm:grid-cols-3">
+                  {product.packSize && (
+                    <div>
+                      <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-slate-400">
+                        Pack Presentation
+                      </p>
+                      <p className="mt-1.5 font-mono text-base font-semibold text-[#0A1628]">
+                        {product.packSize}
+                      </p>
+                    </div>
+                  )}
+                  {product.mrpLabel && (
+                    <div>
+                      <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-slate-400">
+                        Indicative MRP
+                      </p>
+                      <p className="mt-1.5 font-mono text-base font-semibold text-[#0A1628]">
+                        {product.mrpLabel}
+                      </p>
+                    </div>
+                  )}
+                  {product.sku && (
+                    <div>
+                      <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-slate-400">
+                        Reference Code
+                      </p>
+                      <p className="mt-1.5 font-mono text-base font-semibold text-[#0A1628]">
+                        {product.sku}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </HeroReveal>
+
+              <HeroReveal delay={0.22} y={10}>
+                <div className="mt-6 flex items-start gap-3 rounded-xl border border-slate-200/80 bg-[#FAFBFD] p-4 text-xs leading-relaxed text-slate-600">
+                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" strokeWidth={1.7} />
                   <p>
-                    <strong>Verified Product Specification:</strong> Details displayed reflect
-                    confirmed USA Pharma product records. Consult a qualified healthcare
-                    professional before use.
+                    <strong className="font-semibold text-[#0A1628]">
+                      Verified Product Specification:
+                    </strong>{" "}
+                    Details displayed reflect confirmed USA Pharma product records. Consult a
+                    qualified healthcare professional before use.
                   </p>
                 </div>
-              </div>
 
-              <div className="mt-auto flex flex-wrap gap-3 pt-6">
-                <Link
-                  href={`/contact?product=${encodeURIComponent(product.id)}&subject=${encodeURIComponent(`Product Enquiry: ${product.name}`)}`}
-                  className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-[#0F172A] to-[#2563EB] px-6 py-3.5 text-sm font-bold text-white shadow-md transition hover:brightness-110"
-                >
-                  <MessageSquarePlus className="h-4 w-4" />
-                  Request Distribution / Product Info
-                </Link>
-              </div>
+                <div className="mt-8 flex flex-wrap gap-3">
+                  <Link
+                    href={`/contact?product=${encodeURIComponent(product.id)}&subject=${encodeURIComponent(`Product Enquiry: ${product.name}`)}`}
+                    className="inline-flex items-center gap-2.5 rounded-full bg-[#0A1628] px-7 py-3.5 text-sm font-medium tracking-wide text-white transition hover:bg-[#142B4F]"
+                  >
+                    <MessageSquarePlus className="h-4 w-4" />
+                    Request Distribution / Product Info
+                  </Link>
+                </div>
+              </HeroReveal>
             </div>
           </div>
 
+          {/* Composition Section */}
           {product.ingredients.length > 0 && (
-            <section className="glass-panel mt-10 rounded-3xl p-6 sm:p-10">
-              <h2 className="text-2xl font-extrabold text-slate-900">
-                Verified Composition &amp; Key Ingredients
-              </h2>
-              <div className="mt-6 space-y-8">
-                {Object.entries(groupedIngredients).map(([sectionName, items]) => (
-                  <div key={sectionName}>
-                    <h3 className="mb-3 text-sm font-bold uppercase tracking-wider text-blue-700">
-                      {sectionName}
-                    </h3>
-                    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-                      <table className="w-full text-left text-sm">
-                        <thead className="bg-slate-50 text-xs uppercase text-slate-700">
-                          <tr>
-                            <th className="px-4 py-3 font-bold">Ingredient / Component</th>
-                            <th className="px-4 py-3 text-right font-bold">Strength / Value</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                          {items.map((ing) => (
-                            <tr key={ing.id} className="hover:bg-slate-50">
-                              <td className="px-4 py-3 font-semibold text-slate-900">{ing.name}</td>
-                              <td className="px-4 py-3 text-right font-mono font-bold text-blue-800">
-                                {ing.strength || ing.unit
-                                  ? `${ing.strength ?? ""} ${ing.unit ?? ""}`.trim()
-                                  : "As specified"}
-                              </td>
+            <Reveal delay={0.08}>
+              <section className="editorial-surface mt-10 rounded-2xl p-6 sm:p-10">
+                <p className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-blue-700">
+                  Formulation Breakdown
+                </p>
+                <h2 className="mt-2 text-2xl font-semibold tracking-tight text-[#0A1628]">
+                  Verified Composition &amp; Key Ingredients
+                </h2>
+
+                <div className="mt-8 space-y-10">
+                  {Object.entries(groupedIngredients).map(([sectionName, items]) => (
+                    <div key={sectionName}>
+                      <h3 className="mb-4 font-mono text-xs font-medium uppercase tracking-[0.14em] text-slate-600">
+                        {sectionName}
+                      </h3>
+                      <div className="overflow-hidden rounded-xl border border-slate-200/80 bg-white">
+                        <table className="w-full text-left text-sm">
+                          <thead className="border-b border-slate-200 bg-[#FAFBFD] font-mono text-[11px] uppercase tracking-wider text-slate-500">
+                            <tr>
+                              <th className="px-5 py-3.5 font-medium">Ingredient / Component</th>
+                              <th className="px-5 py-3.5 text-right font-medium">
+                                Strength / Value
+                              </th>
                             </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {items.map((ing) => (
+                              <tr key={ing.id} className="transition-colors hover:bg-[#FAFBFD]">
+                                <td className="px-5 py-3.5 font-medium text-[#0A1628]">
+                                  {ing.name}
+                                </td>
+                                <td className="px-5 py-3.5 text-right font-mono text-sm font-semibold text-blue-800">
+                                  {ing.strength || ing.unit
+                                    ? `${ing.strength ?? ""} ${ing.unit ?? ""}`.trim()
+                                    : "As specified"}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
                     </div>
-                  </div>
-                ))}
-              </div>
-            </section>
+                  ))}
+                </div>
+              </section>
+            </Reveal>
           )}
 
+          {/* Optional Verified Clinical Metadata */}
           {optionalClinicalSections.length > 0 && (
-            <section className="mt-8 grid gap-6 md:grid-cols-2">
-              {optionalClinicalSections.map((sec) => (
-                <div key={sec.label} className="glass-card rounded-2xl p-6">
-                  <h2 className="text-lg font-extrabold text-slate-900">{sec.label}</h2>
-                  <p className="mt-2 whitespace-pre-line text-sm font-medium leading-relaxed text-slate-700">
-                    {sec.value}
-                  </p>
-                </div>
-              ))}
-            </section>
+            <Reveal delay={0.1}>
+              <section className="mt-10 grid gap-6 md:grid-cols-2">
+                {optionalClinicalSections.map((sec) => (
+                  <div key={sec.label} className="editorial-surface rounded-2xl p-7">
+                    <h2 className="text-lg font-semibold tracking-tight text-[#0A1628]">
+                      {sec.label}
+                    </h2>
+                    <p className="mt-3 whitespace-pre-line text-sm leading-[1.7] text-slate-600">
+                      {sec.value}
+                    </p>
+                  </div>
+                ))}
+              </section>
+            </Reveal>
           )}
         </div>
       </main>
 
-      <PublicFooter />
+      <PublicFooter offices={offices} />
     </div>
   );
 }

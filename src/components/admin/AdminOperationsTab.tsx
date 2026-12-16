@@ -12,7 +12,9 @@ import {
   Plus,
   Edit3,
   Trash2,
+  Mail,
 } from "lucide-react";
+import { apiFetch } from "@/lib/api-client";
 
 interface TerritoryItem {
   id: string;
@@ -33,6 +35,7 @@ interface EmployeeItem {
   employeeCode: string | null;
   phone: string | null;
   roleCode: string;
+  status?: string;
   designation: string;
   managerName: string | null;
   isActive: boolean;
@@ -117,7 +120,8 @@ export function AdminOperationsTab() {
   const [empEmail, setEmpEmail] = useState("");
   const [empCode, setEmpCode] = useState("");
   const [empPhone, setEmpPhone] = useState("");
-  const [empPassword, setEmpPassword] = useState("Employee@2026!");
+  const [empPassword, setEmpPassword] = useState("");
+  const [empSendInvite, setEmpSendInvite] = useState(true);
   const [empTerritoryId, setEmpTerritoryId] = useState("");
   const [empTarget, setEmpTarget] = useState("160");
 
@@ -134,6 +138,7 @@ export function AdminOperationsTab() {
     dailyVisitTarget: "8",
     monthlyVisitTarget: "160",
     managerName: "",
+    status: "ACTIVE" as "INVITED" | "ACTIVE" | "SUSPENDED" | "DEACTIVATED",
     isActive: true,
   });
 
@@ -201,7 +206,7 @@ export function AdminOperationsTab() {
   // --- Visit Assignments & Reports ---
   async function handleAssignVisit(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/admin/visits", {
+    const res = await apiFetch("/api/admin/visits", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -224,7 +229,7 @@ export function AdminOperationsTab() {
       approvalStatus === "REJECTED"
         ? window.prompt("Reason for rejection (visible to employee):") || "Needs clarification"
         : "Verified and approved.";
-    const res = await fetch("/api/admin/visits", {
+    const res = await apiFetch("/api/admin/visits", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ visitReportId: id, approvalStatus, reviewComment }),
@@ -237,7 +242,7 @@ export function AdminOperationsTab() {
 
   async function handleDeleteVisitReport(id: string) {
     if (!window.confirm("Delete this visit report? The linked visit assignment will return to PENDING.")) return;
-    const res = await fetch(`/api/admin/visits?visitReportId=${encodeURIComponent(id)}`, {
+    const res = await apiFetch(`/api/admin/visits?visitReportId=${encodeURIComponent(id)}`, {
       method: "DELETE",
     });
     if (res.ok) {
@@ -248,7 +253,7 @@ export function AdminOperationsTab() {
 
   async function handleDeleteAssignment(id: string) {
     if (!window.confirm("Delete this visit assignment?")) return;
-    const res = await fetch(`/api/admin/visits?assignmentId=${encodeURIComponent(id)}`, {
+    const res = await apiFetch(`/api/admin/visits?assignmentId=${encodeURIComponent(id)}`, {
       method: "DELETE",
     });
     if (res.ok) {
@@ -260,7 +265,7 @@ export function AdminOperationsTab() {
   // --- Employees ---
   async function handleCreateEmployee(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/admin/employees", {
+    const res = await apiFetch("/api/admin/employees", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -268,18 +273,34 @@ export function AdminOperationsTab() {
         email: empEmail,
         employeeCode: empCode,
         phone: empPhone || null,
-        password: empPassword,
+        sendInvite: empSendInvite,
+        ...(empSendInvite ? {} : { password: empPassword }),
         territoryId: empTerritoryId || null,
         monthlyVisitTarget: Number(empTarget) || 160,
       }),
     });
     const data = await res.json();
     if (!res.ok) return notify(data.error || "Failed to create employee.", "err");
-    notify(`Employee ${empName} created.`);
+    notify(
+      data.invited
+        ? `Invited ${empName} (${empEmail}). Activation link issued.`
+        : `Employee ${empName} created.`
+    );
     setEmpName("");
     setEmpEmail("");
     setEmpCode("");
     setEmpPhone("");
+    setEmpPassword("");
+    await loadAll();
+  }
+
+  async function handleResendInvite(emp: EmployeeItem) {
+    const res = await apiFetch(`/api/admin/employees/${encodeURIComponent(emp.id)}/invite`, {
+      method: "POST",
+    });
+    const data = await res.json();
+    if (!res.ok) return notify(data.error || "Unable to send invitation.", "err");
+    notify(data.message || `Invitation sent to ${emp.email}.`);
     await loadAll();
   }
 
@@ -296,6 +317,7 @@ export function AdminOperationsTab() {
       dailyVisitTarget: String(emp.dailyVisitTarget),
       monthlyVisitTarget: String(emp.monthlyVisitTarget),
       managerName: emp.managerName || "",
+      status: (emp.status as "INVITED" | "ACTIVE" | "SUSPENDED" | "DEACTIVATED") || (emp.isActive ? "ACTIVE" : "DEACTIVATED"),
       isActive: emp.isActive,
     });
   }
@@ -303,7 +325,7 @@ export function AdminOperationsTab() {
   async function handleSaveEmployeeEdit(e: React.FormEvent) {
     e.preventDefault();
     if (!editingEmp) return;
-    const res = await fetch("/api/admin/employees", {
+    const res = await apiFetch("/api/admin/employees", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -318,7 +340,8 @@ export function AdminOperationsTab() {
         dailyVisitTarget: Number(editEmpForm.dailyVisitTarget) || 8,
         monthlyVisitTarget: Number(editEmpForm.monthlyVisitTarget) || 160,
         managerName: editEmpForm.managerName || null,
-        isActive: editEmpForm.isActive,
+        status: editEmpForm.status,
+        isActive: editEmpForm.status === "ACTIVE",
       }),
     });
     const data = await res.json();
@@ -336,7 +359,7 @@ export function AdminOperationsTab() {
     ) {
       return;
     }
-    const res = await fetch(`/api/admin/employees?id=${encodeURIComponent(emp.id)}`, {
+    const res = await apiFetch(`/api/admin/employees?id=${encodeURIComponent(emp.id)}`, {
       method: "DELETE",
     });
     const data = await res.json();
@@ -348,7 +371,7 @@ export function AdminOperationsTab() {
   // --- Doctors & Chemists ---
   async function handleCreatePartner(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/admin/doctors", {
+    const res = await apiFetch("/api/admin/doctors", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -391,7 +414,7 @@ export function AdminOperationsTab() {
   async function handleSavePartnerEdit(e: React.FormEvent) {
     e.preventDefault();
     if (!editingPartner) return;
-    const res = await fetch("/api/admin/doctors", {
+    const res = await apiFetch("/api/admin/doctors", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -416,7 +439,7 @@ export function AdminOperationsTab() {
     ) {
       return;
     }
-    const res = await fetch(`/api/admin/doctors?id=${encodeURIComponent(p.id)}`, {
+    const res = await apiFetch(`/api/admin/doctors?id=${encodeURIComponent(p.id)}`, {
       method: "DELETE",
     });
     const data = await res.json();
@@ -429,7 +452,7 @@ export function AdminOperationsTab() {
   async function handleCreateOrUpdateTerritory(e: React.FormEvent) {
     e.preventDefault();
     if (editingTerritory) {
-      const res = await fetch("/api/admin/territories", {
+      const res = await apiFetch("/api/admin/territories", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -445,7 +468,7 @@ export function AdminOperationsTab() {
       notify(`Updated territory ${terrName}.`);
       setEditingTerritory(null);
     } else {
-      const res = await fetch("/api/admin/territories", {
+      const res = await apiFetch("/api/admin/territories", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -470,7 +493,7 @@ export function AdminOperationsTab() {
     if (!window.confirm(`Delete territory "${t.name}" (${t.code})? Linked employees/doctors will become unassigned.`)) {
       return;
     }
-    const res = await fetch(`/api/admin/territories?id=${encodeURIComponent(t.id)}`, {
+    const res = await apiFetch(`/api/admin/territories?id=${encodeURIComponent(t.id)}`, {
       method: "DELETE",
     });
     if (res.ok) {
@@ -481,7 +504,7 @@ export function AdminOperationsTab() {
 
   async function handleDeleteAttendance(id: string) {
     if (!window.confirm("Remove this attendance log entry?")) return;
-    const res = await fetch(`/api/admin/attendance?id=${encodeURIComponent(id)}`, {
+    const res = await apiFetch(`/api/admin/attendance?id=${encodeURIComponent(id)}`, {
       method: "DELETE",
     });
     if (res.ok) {
@@ -719,73 +742,87 @@ export function AdminOperationsTab() {
         <div className="space-y-6">
           <form
             onSubmit={handleCreateEmployee}
-            className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:grid-cols-7"
+            className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
           >
-            <input
-              type="text"
-              required
-              value={empName}
-              onChange={(e) => setEmpName(e.target.value)}
-              placeholder="Full Name *"
-              className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
-            />
-            <input
-              type="email"
-              required
-              value={empEmail}
-              onChange={(e) => setEmpEmail(e.target.value)}
-              placeholder="Email *"
-              className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
-            />
-            <input
-              type="text"
-              required
-              value={empCode}
-              onChange={(e) => setEmpCode(e.target.value)}
-              placeholder="Code (EMP-DDN-03)"
-              className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
-            />
-            <input
-              type="text"
-              value={empPhone}
-              onChange={(e) => setEmpPhone(e.target.value)}
-              placeholder="Phone"
-              className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
-            />
-            <input
-              type="text"
-              required
-              value={empPassword}
-              onChange={(e) => setEmpPassword(e.target.value)}
-              placeholder="Password *"
-              className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
-            />
-            <select
-              value={empTerritoryId}
-              onChange={(e) => setEmpTerritoryId(e.target.value)}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
-            >
-              <option value="">Territory...</option>
-              {territories.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </select>
-            <div className="flex gap-2">
+            <div className="grid gap-3 sm:grid-cols-6">
               <input
-                type="number"
-                value={empTarget}
-                onChange={(e) => setEmpTarget(e.target.value)}
-                placeholder="Target"
-                className="w-16 rounded-lg border border-slate-300 px-2 py-2 text-xs"
+                type="text"
+                required
+                value={empName}
+                onChange={(e) => setEmpName(e.target.value)}
+                placeholder="Full Name *"
+                className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
               />
-              <button
-                type="submit"
-                className="flex-1 rounded-lg bg-[#0F52BA] px-3 py-2 text-xs font-bold text-white"
+              <input
+                type="email"
+                required
+                value={empEmail}
+                onChange={(e) => setEmpEmail(e.target.value)}
+                placeholder="Email *"
+                className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
+              />
+              <input
+                type="text"
+                required
+                value={empCode}
+                onChange={(e) => setEmpCode(e.target.value)}
+                placeholder="Code (EMP-DDN-03)"
+                className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
+              />
+              <input
+                type="text"
+                value={empPhone}
+                onChange={(e) => setEmpPhone(e.target.value)}
+                placeholder="Phone"
+                className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
+              />
+              <select
+                value={empTerritoryId}
+                onChange={(e) => setEmpTerritoryId(e.target.value)}
+                className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
               >
-                <Plus className="inline h-3.5 w-3.5" /> Add
-              </button>
+                <option value="">Territory...</option>
+                {territories.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+              <div className="flex gap-2">
+                <input
+                  type="number"
+                  value={empTarget}
+                  onChange={(e) => setEmpTarget(e.target.value)}
+                  placeholder="Target"
+                  className="w-16 rounded-lg border border-slate-300 px-2 py-2 text-xs"
+                />
+                <button
+                  type="submit"
+                  className="flex-1 rounded-lg bg-[#0F52BA] px-3 py-2 text-xs font-bold text-white"
+                >
+                  <Plus className="inline h-3.5 w-3.5" /> {empSendInvite ? "Invite" : "Add"}
+                </button>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-4 border-t border-slate-100 pt-2 text-xs">
+              <label className="flex items-center gap-2 font-semibold text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={empSendInvite}
+                  onChange={(e) => setEmpSendInvite(e.target.checked)}
+                />
+                Send secure email activation link (recommended — employee sets password)
+              </label>
+              {!empSendInvite && (
+                <input
+                  type="password"
+                  required
+                  value={empPassword}
+                  onChange={(e) => setEmpPassword(e.target.value)}
+                  placeholder="Strong Initial Password (min 8 chars) *"
+                  className="w-72 rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
+                />
+              )}
             </div>
           </form>
 
@@ -815,10 +852,14 @@ export function AdminOperationsTab() {
                     </div>
                     <span
                       className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                        e.isActive ? "bg-blue-50 text-blue-800" : "bg-slate-200 text-slate-700"
+                        (e.status || (e.isActive ? "ACTIVE" : "DEACTIVATED")) === "ACTIVE"
+                          ? "bg-emerald-50 text-emerald-800"
+                          : e.status === "INVITED"
+                          ? "bg-amber-50 text-amber-800"
+                          : "bg-red-50 text-red-800"
                       }`}
                     >
-                      {e.isActive ? "Active" : "Inactive"}
+                      {e.status || (e.isActive ? "ACTIVE" : "DEACTIVATED")}
                     </span>
                   </div>
 
@@ -843,7 +884,16 @@ export function AdminOperationsTab() {
                   </div>
                 </div>
 
-                <div className="mt-4 flex gap-2 border-t border-slate-200 pt-3">
+                <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-200 pt-3">
+                  {e.status === "INVITED" && (
+                    <button
+                      type="button"
+                      onClick={() => handleResendInvite(e)}
+                      className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100"
+                    >
+                      <Mail className="h-3.5 w-3.5" /> Resend Invite
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => startEditEmployee(e)}
@@ -1263,15 +1313,25 @@ export function AdminOperationsTab() {
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
               </div>
-              <div className="flex items-end pb-2">
-                <label className="flex items-center gap-2 text-sm font-semibold">
-                  <input
-                    type="checkbox"
-                    checked={editEmpForm.isActive}
-                    onChange={(e) => setEditEmpForm({ ...editEmpForm, isActive: e.target.checked })}
-                  />
-                  Account Active
-                </label>
+              <div>
+                <label className="mb-1 block text-xs font-bold">Account Status</label>
+                <select
+                  value={editEmpForm.status}
+                  onChange={(e) => {
+                    const next = e.target.value as "INVITED" | "ACTIVE" | "SUSPENDED" | "DEACTIVATED";
+                    setEditEmpForm({
+                      ...editEmpForm,
+                      status: next,
+                      isActive: next === "ACTIVE",
+                    });
+                  }}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold"
+                >
+                  <option value="ACTIVE">ACTIVE</option>
+                  <option value="INVITED">INVITED (Pending Activation)</option>
+                  <option value="SUSPENDED">SUSPENDED</option>
+                  <option value="DEACTIVATED">DEACTIVATED</option>
+                </select>
               </div>
             </div>
 

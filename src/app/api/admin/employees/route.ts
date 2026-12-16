@@ -1,7 +1,16 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getRequestClientMeta, hashPassword, requireApiAuth } from "@/lib/auth";
+import {
+  getRequestClientMeta,
+  hashPassword,
+  requireApiAuth,
+  revokeAllUserSessions,
+} from "@/lib/auth";
 import { employeeCreateSchema, employeeUpdateSchema } from "@/lib/validators";
+import { issueAuthToken } from "@/lib/tokens";
+import { getSiteUrl } from "@/lib/env";
+import { buildAccountInviteEmail, buildAccountStatusEmail } from "@/lib/email-templates";
+import { sendTransactionalEmail } from "@/lib/email";
 import { logAudit } from "@/lib/audit";
 
 export async function GET() {
@@ -20,7 +29,11 @@ export async function GET() {
           email: true,
           employeeCode: true,
           phone: true,
+          status: true,
           isActive: true,
+          emailVerifiedAt: true,
+          invitedAt: true,
+          activatedAt: true,
           lastLoginAt: true,
           role: { select: { code: true, name: true } },
         },
@@ -48,7 +61,11 @@ export async function GET() {
       employeeCode: emp.user.employeeCode,
       phone: emp.user.phone,
       roleCode: emp.user.role.code,
-      isActive: emp.isActive && emp.user.isActive,
+      status: emp.user.status,
+      isActive: emp.isActive && emp.user.isActive && emp.user.status === "ACTIVE",
+      emailVerifiedAt: emp.user.emailVerifiedAt,
+      invitedAt: emp.user.invitedAt,
+      activatedAt: emp.user.activatedAt,
       designation: emp.designation,
       territoryId: emp.territoryId,
       territory: emp.territory,
@@ -71,7 +88,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const guard = await requireApiAuth(["employees:write"]);
+  const guard = await requireApiAuth(["employees:write"], request);
   if (!guard.ok) return guard.response;
 
   try {
@@ -97,7 +114,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: `Role "${d.roleCode}" was not found.` }, { status: 400 });
     }
 
+    const useInviteFlow = d.sendInvite || !d.password;
+    const passwordHash = !useInviteFlow && d.password ? await hashPassword(d.password) : null;
     const monthKey = new Date().toISOString().slice(0, 7);
+    const now = new Date();
 
     const created = await prisma.$transaction(async (tx) => {
       const user = await tx.user.create({
@@ -106,9 +126,13 @@ export async function POST(request: Request) {
           email: d.email.toLowerCase(),
           employeeCode: d.employeeCode.toUpperCase(),
           phone: d.phone || null,
-          passwordHash: hashPassword(d.password),
+          passwordHash,
           roleId: role.id,
-          isActive: true,
+          status: useInviteFlow ? "INVITED" : "ACTIVE",
+          isActive: !useInviteFlow,
+          invitedAt: useInviteFlow ? now : null,
+          activatedAt: useInviteFlow ? null : now,
+          emailVerifiedAt: useInviteFlow ? null : now,
         },
       });
 
@@ -117,11 +141,11 @@ export async function POST(request: Request) {
           userId: user.id,
           territoryId: d.territoryId || null,
           designation: d.designation,
-          joiningDate: new Date(),
+          joiningDate: now,
           dailyVisitTarget: d.dailyVisitTarget,
           monthlyVisitTarget: d.monthlyVisitTarget,
           managerName: d.managerName || null,
-          isActive: true,
+          isActive: !useInviteFlow,
         },
       });
 
@@ -139,16 +163,56 @@ export async function POST(request: Request) {
     });
 
     const meta = await getRequestClientMeta();
+    let emailDelivered = false;
+
+    if (useInviteFlow) {
+      const inviteHours = 48;
+      const issued = await issueAuthToken({
+        userId: created.user.id,
+        purpose: "ACCOUNT_INVITE",
+        ttlMinutes: inviteHours * 60,
+        withOtp: true,
+        maxAttempts: 5,
+        ipAddress: meta.ipAddress,
+        userAgent: meta.userAgent,
+      });
+
+      const activateUrl = `${getSiteUrl()}/activate?token=${encodeURIComponent(issued.rawToken)}`;
+      const inviteEmail = buildAccountInviteEmail({
+        name: created.user.name,
+        roleName: role.name,
+        employeeCode: created.user.employeeCode,
+        activateUrl,
+        otp: issued.otp || "",
+        expiresHours: inviteHours,
+      });
+
+      const delivery = await sendTransactionalEmail({
+        to: created.user.email,
+        subject: inviteEmail.subject,
+        html: inviteEmail.html,
+        text: inviteEmail.text,
+      });
+      emailDelivered = delivery.delivered;
+    }
+
     await logAudit({
       actorId: guard.auth.user.id,
       entityType: "Employee",
       entityId: created.profile.id,
-      action: "CREATE",
-      summary: `Provisioned employee ${d.name} (${d.employeeCode.toUpperCase()})`,
+      action: useInviteFlow ? "INVITE" : "CREATE",
+      summary: `${useInviteFlow ? "Invited" : "Provisioned"} ${d.name} (${d.employeeCode.toUpperCase()})`,
       ipAddress: meta.ipAddress,
     });
 
-    return NextResponse.json({ employee: created.profile }, { status: 201 });
+    return NextResponse.json(
+      {
+        employee: created.profile,
+        invited: useInviteFlow,
+        emailDelivered,
+      },
+      { status: 201 }
+    );
   } catch (error) {
     console.error("Create employee error:", error);
     return NextResponse.json({ error: "Unable to create employee." }, { status: 500 });
@@ -156,7 +220,7 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const guard = await requireApiAuth(["employees:write", "targets:write"]);
+  const guard = await requireApiAuth(["employees:write", "targets:write"], request);
   if (!guard.ok) return guard.response;
 
   try {
@@ -178,6 +242,16 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "Employee not found" }, { status: 404 });
     }
 
+    if (
+      existing.userId === guard.auth.user.id &&
+      (d.status === "SUSPENDED" || d.status === "DEACTIVATED" || d.isActive === false)
+    ) {
+      return NextResponse.json(
+        { error: "You cannot suspend or deactivate your own active admin account." },
+        { status: 400 }
+      );
+    }
+
     if (d.email && d.email.toLowerCase() !== existing.user.email) {
       const emailTaken = await prisma.user.findUnique({ where: { email: d.email.toLowerCase() } });
       if (emailTaken) {
@@ -194,6 +268,18 @@ export async function PATCH(request: Request) {
       }
     }
 
+    let nextStatus = d.status ?? existing.user.status;
+    let nextIsActive = d.isActive ?? existing.user.isActive;
+    if (d.status !== undefined) {
+      nextIsActive = d.status === "ACTIVE";
+    } else if (d.isActive !== undefined) {
+      nextStatus = d.isActive ? "ACTIVE" : "DEACTIVATED";
+    }
+
+    const hashedPwd =
+      d.password && d.password.length >= 8 ? await hashPassword(d.password) : undefined;
+    const now = new Date();
+
     const updated = await prisma.$transaction(async (tx) => {
       await tx.user.update({
         where: { id: existing.userId },
@@ -202,8 +288,12 @@ export async function PATCH(request: Request) {
           ...(d.email !== undefined ? { email: d.email.toLowerCase() } : {}),
           ...(d.employeeCode !== undefined ? { employeeCode: d.employeeCode.toUpperCase() } : {}),
           ...(d.phone !== undefined ? { phone: d.phone || null } : {}),
-          ...(d.password && d.password.length >= 8 ? { passwordHash: hashPassword(d.password) } : {}),
-          ...(typeof d.isActive === "boolean" ? { isActive: d.isActive } : {}),
+          ...(hashedPwd ? { passwordHash: hashedPwd } : {}),
+          status: nextStatus,
+          isActive: nextIsActive,
+          ...(nextStatus === "ACTIVE" && !existing.user.activatedAt ? { activatedAt: now } : {}),
+          ...(nextStatus === "SUSPENDED" ? { suspendedAt: now } : {}),
+          ...(nextStatus === "DEACTIVATED" ? { deactivatedAt: now } : {}),
         },
       });
 
@@ -217,7 +307,7 @@ export async function PATCH(request: Request) {
             ? { monthlyVisitTarget: d.monthlyVisitTarget }
             : {}),
           ...(d.managerName !== undefined ? { managerName: d.managerName || null } : {}),
-          ...(typeof d.isActive === "boolean" ? { isActive: d.isActive } : {}),
+          isActive: nextIsActive,
         },
       });
 
@@ -239,13 +329,30 @@ export async function PATCH(request: Request) {
       return profile;
     });
 
+    if (nextStatus !== "ACTIVE" || hashedPwd) {
+      await revokeAllUserSessions(existing.userId);
+    }
+
+    if (d.status && d.status !== existing.user.status) {
+      const notice = buildAccountStatusEmail({
+        name: d.name || existing.user.name,
+        status: d.status,
+      });
+      await sendTransactionalEmail({
+        to: d.email?.toLowerCase() || existing.user.email,
+        subject: notice.subject,
+        html: notice.html,
+        text: notice.text,
+      });
+    }
+
     const meta = await getRequestClientMeta();
     await logAudit({
       actorId: guard.auth.user.id,
       entityType: "Employee",
       entityId: d.employeeId,
       action: "UPDATE",
-      summary: `Updated employee ${d.name || existing.user.name} (${d.employeeCode || existing.user.employeeCode})`,
+      summary: `Updated employee ${d.name || existing.user.name} (${nextStatus})`,
       ipAddress: meta.ipAddress,
     });
 
@@ -257,7 +364,7 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const guard = await requireApiAuth(["employees:delete"]);
+  const guard = await requireApiAuth(["employees:delete"], request);
   if (!guard.ok) return guard.response;
 
   try {
@@ -283,7 +390,6 @@ export async function DELETE(request: Request) {
       return NextResponse.json({ error: "You cannot delete your own active admin account." }, { status: 400 });
     }
 
-    // Deleting User cascades EmployeeProfile, Sessions, AttendanceLogs, Targets, VisitAssignments, and VisitReports
     await prisma.user.delete({ where: { id: existing.userId } });
 
     const meta = await getRequestClientMeta();

@@ -1,8 +1,55 @@
 import { z } from "zod";
 
+export const strongPasswordSchema = z
+  .string()
+  .min(8, "Password must be at least 8 characters")
+  .max(128, "Password must be 128 characters or fewer")
+  .regex(/[A-Z]/, "Password must include at least one uppercase letter")
+  .regex(/[a-z]/, "Password must include at least one lowercase letter")
+  .regex(/[0-9]/, "Password must include at least one number")
+  .regex(/[^A-Za-z0-9]/, "Password must include at least one special character");
+
 export const loginSchema = z.object({
   identifier: z.string().trim().min(2, "Email or employee code is required").max(150),
   password: z.string().min(6, "Password must be at least 6 characters").max(128),
+  otp: z.string().trim().regex(/^\d{6}$/, "OTP must be 6 digits").optional().or(z.literal("")),
+});
+
+export const forgotPasswordSchema = z.object({
+  email: z.string().trim().email("Please enter a valid email address").max(150),
+});
+
+export const resetPasswordSchema = z
+  .object({
+    token: z.string().trim().min(20).max(200).optional(),
+    email: z.string().trim().email().max(150).optional(),
+    otp: z.string().trim().regex(/^\d{6}$/, "OTP must be 6 digits").optional(),
+    newPassword: strongPasswordSchema,
+  })
+  .refine((d) => Boolean(d.token) || Boolean(d.email && d.otp), {
+    message: "Provide a valid reset link token or your email and 6-digit OTP.",
+  });
+
+export const activateAccountSchema = z
+  .object({
+    token: z.string().trim().min(20).max(200).optional(),
+    email: z.string().trim().email().max(150).optional(),
+    otp: z.string().trim().regex(/^\d{6}$/, "OTP must be 6 digits").optional(),
+    password: strongPasswordSchema,
+  })
+  .refine((d) => Boolean(d.token) || Boolean(d.email && d.otp), {
+    message: "Provide a valid invitation token or your email and 6-digit OTP.",
+  });
+
+export const otpRequestSchema = z.object({
+  email: z.string().trim().email("Please enter a valid email address").max(150),
+  purpose: z.enum(["LOGIN_OTP", "EMAIL_VERIFY", "PASSWORD_RESET"]).default("LOGIN_OTP"),
+});
+
+export const otpVerifySchema = z.object({
+  email: z.string().trim().email("Please enter a valid email address").max(150),
+  otp: z.string().trim().regex(/^\d{6}$/, "OTP must be 6 digits"),
+  purpose: z.enum(["LOGIN_OTP", "EMAIL_VERIFY"]).default("LOGIN_OTP"),
 });
 
 export const ingredientInputSchema = z.object({
@@ -89,7 +136,8 @@ export const employeeCreateSchema = z.object({
   email: z.string().trim().email().max(150),
   employeeCode: z.string().trim().min(2).max(40),
   phone: z.string().trim().max(30).optional().nullable(),
-  password: z.string().min(8).max(128),
+  password: strongPasswordSchema.optional().or(z.literal("")),
+  sendInvite: z.boolean().default(true),
   roleCode: z.enum(["EMPLOYEE", "ADMIN"]).default("EMPLOYEE"),
   territoryId: z.string().trim().optional().nullable(),
   designation: z.string().trim().min(2).max(100).default("Field Officer"),
@@ -104,12 +152,13 @@ export const employeeUpdateSchema = z.object({
   email: z.string().trim().email().max(150).optional(),
   employeeCode: z.string().trim().min(2).max(40).optional(),
   phone: z.string().trim().max(30).optional().nullable(),
-  password: z.string().min(8).max(128).optional().or(z.literal("")),
+  password: strongPasswordSchema.optional().or(z.literal("")),
   territoryId: z.string().trim().optional().nullable(),
   designation: z.string().trim().min(2).max(100).optional(),
   dailyVisitTarget: z.number().int().min(1).max(100).optional(),
   monthlyVisitTarget: z.number().int().min(1).max(3000).optional(),
   managerName: z.string().trim().max(120).optional().nullable(),
+  status: z.enum(["INVITED", "ACTIVE", "SUSPENDED", "DEACTIVATED"]).optional(),
   isActive: z.boolean().optional(),
 });
 

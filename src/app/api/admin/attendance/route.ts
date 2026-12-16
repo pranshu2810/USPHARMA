@@ -28,7 +28,7 @@ export async function GET(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const guard = await requireApiAuth(["attendance:write"]);
+  const guard = await requireApiAuth(["attendance:write"], request);
   if (!guard.ok) return guard.response;
 
   const { searchParams } = new URL(request.url);

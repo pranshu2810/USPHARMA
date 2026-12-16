@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import React from "react";
 import { prisma } from "@/lib/prisma";
+import { getSiteContentSection } from "@/lib/site-content";
 import { PublicHeader } from "@/components/PublicHeader";
 import { PublicFooter } from "@/components/PublicFooter";
 import { ProductCatalogClient } from "@/components/ProductCatalogClient";
+import { HeroReveal } from "@/components/MotionPrimitives";
 
 export const dynamic = "force-dynamic";
 
@@ -15,13 +17,16 @@ export const metadata: Metadata = {
 };
 
 export default async function ProductsPage() {
-  const products = await prisma.product.findMany({
-    where: { approvalStatus: "APPROVED", isPublished: true },
-    include: {
-      ingredients: { select: { name: true } },
-    },
-    orderBy: { name: "asc" },
-  });
+  const [offices, products] = await Promise.all([
+    getSiteContentSection("contact.offices"),
+    prisma.product.findMany({
+      where: { approvalStatus: "APPROVED", isPublished: true },
+      include: {
+        ingredients: { select: { name: true } },
+      },
+      orderBy: { name: "asc" },
+    }),
+  ]);
 
   const catalogItems = products.map((p) => ({
     id: p.id,
@@ -41,29 +46,44 @@ export default async function ProductsPage() {
   }));
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <PublicHeader />
+    <div className="flex min-h-screen flex-col bg-[#FAFBFD] text-[#0A1628]">
+      <PublicHeader offices={offices} />
 
-      <main className="flex-1 py-12 sm:py-16">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="mb-10 max-w-3xl">
-            <p className="text-xs font-bold uppercase tracking-wider text-blue-700">
-              Product Directory
-            </p>
-            <h1 className="text-gradient-brand mt-2 text-3xl font-extrabold tracking-tight sm:text-5xl">
-              USA Pharma Products
-            </h1>
-            <p className="mt-3 text-base font-medium text-slate-700">
-              Explore our verified pharmaceutical and nutraceutical formulations. Search by name
-              or ingredient, or filter by dosage form.
-            </p>
+      <main className="flex-1">
+        <section className="editorial-grid border-b border-slate-200/75 bg-white py-14 sm:py-20">
+          <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
+            <HeroReveal delay={0.04} y={12}>
+              <div className="inline-flex items-center gap-2.5">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" aria-hidden="true" />
+                <span className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-blue-700">
+                  Product Directory
+                </span>
+              </div>
+            </HeroReveal>
+
+            <HeroReveal delay={0.12} y={16}>
+              <h1 className="mt-4 max-w-3xl text-4xl font-semibold leading-[1.08] tracking-[-0.035em] text-[#0A1628] sm:text-5xl">
+                USA Pharma Formulations
+              </h1>
+            </HeroReveal>
+
+            <HeroReveal delay={0.18} y={12}>
+              <p className="mt-4 max-w-2xl text-base leading-[1.7] text-slate-600">
+                Explore our verified pharmaceutical and nutraceutical formulations. Search by name
+                or active ingredient, or refine by dosage form.
+              </p>
+            </HeroReveal>
           </div>
+        </section>
 
-          <ProductCatalogClient products={catalogItems} />
-        </div>
+        <section className="py-14 sm:py-20">
+          <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
+            <ProductCatalogClient products={catalogItems} />
+          </div>
+        </section>
       </main>
 
-      <PublicFooter />
+      <PublicFooter offices={offices} />
     </div>
   );
 }
