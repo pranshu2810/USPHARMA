@@ -1,12 +1,21 @@
 import type { MetadataRoute } from "next";
+import { getSiteUrl } from "@/lib/env";
 
 export default function robots(): MetadataRoute.Robots {
-  const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://usapharma.co.in").replace(/\/$/, "");
+  const baseUrl = getSiteUrl();
   return {
     rules: [
       {
         userAgent: "*",
-        allow: ["/", "/about", "/products", "/products/", "/quality-assurance", "/contact"],
+        allow: [
+          "/",
+          "/about",
+          "/products",
+          "/products/",
+          "/quality-assurance",
+          "/contact",
+          "/privacy-policy",
+        ],
         disallow: [
           "/admin",
           "/admin/",
@@ -16,6 +25,7 @@ export default function robots(): MetadataRoute.Robots {
           "/forgot-password",
           "/reset-password",
           "/activate",
+          "/health",
           "/api/",
         ],
       },

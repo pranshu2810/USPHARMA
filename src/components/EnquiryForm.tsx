@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { Send, CheckCircle2, AlertCircle } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
 
@@ -28,6 +29,7 @@ export function EnquiryForm({
   const [productId, setProductId] = useState(initialProductId);
   const [subject, setSubject] = useState(initialSubject);
   const [message, setMessage] = useState("");
+  const [consentAccepted, setConsentAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submittedId, setSubmittedId] = useState<string | null>(null);
@@ -50,6 +52,7 @@ export function EnquiryForm({
           productId: productId || null,
           subject,
           message,
+          consentAccepted,
         }),
       });
       const data = await res.json();
@@ -64,6 +67,7 @@ export function EnquiryForm({
       setOrganization("");
       setSubject("");
       setMessage("");
+      setConsentAccepted(false);
     } catch {
       setError("Network error while submitting your enquiry. Please try again.");
     } finally {
@@ -102,7 +106,10 @@ export function EnquiryForm({
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
       {error && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+        >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
@@ -110,8 +117,11 @@ export function EnquiryForm({
 
       <div className="grid gap-5 sm:grid-cols-2">
         <div>
-          <label className={labelClass}>Full Name *</label>
+          <label htmlFor="enquiry-name" className={labelClass}>
+            Full Name *
+          </label>
           <input
+            id="enquiry-name"
             type="text"
             required
             value={name}
@@ -121,8 +131,11 @@ export function EnquiryForm({
           />
         </div>
         <div>
-          <label className={labelClass}>Email Address *</label>
+          <label htmlFor="enquiry-email" className={labelClass}>
+            Email Address *
+          </label>
           <input
+            id="enquiry-email"
             type="email"
             required
             value={email}
@@ -135,8 +148,11 @@ export function EnquiryForm({
 
       <div className="grid gap-5 sm:grid-cols-2">
         <div>
-          <label className={labelClass}>Phone Number</label>
+          <label htmlFor="enquiry-phone" className={labelClass}>
+            Phone Number
+          </label>
           <input
+            id="enquiry-phone"
             type="tel"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
@@ -145,8 +161,11 @@ export function EnquiryForm({
           />
         </div>
         <div>
-          <label className={labelClass}>Clinic / Pharmacy / Firm Name</label>
+          <label htmlFor="enquiry-org" className={labelClass}>
+            Clinic / Pharmacy / Firm Name
+          </label>
           <input
+            id="enquiry-org"
             type="text"
             value={organization}
             onChange={(e) => setOrganization(e.target.value)}
@@ -158,8 +177,11 @@ export function EnquiryForm({
 
       <div className="grid gap-5 sm:grid-cols-2">
         <div>
-          <label className={labelClass}>Enquiry Category *</label>
+          <label htmlFor="enquiry-category" className={labelClass}>
+            Enquiry Category *
+          </label>
           <select
+            id="enquiry-category"
             value={enquiryType}
             onChange={(e) => setEnquiryType(e.target.value as typeof enquiryType)}
             className={inputClass}
@@ -171,8 +193,11 @@ export function EnquiryForm({
           </select>
         </div>
         <div>
-          <label className={labelClass}>Related Product (Optional)</label>
+          <label htmlFor="enquiry-product" className={labelClass}>
+            Related Product (Optional)
+          </label>
           <select
+            id="enquiry-product"
             value={productId}
             onChange={(e) => setProductId(e.target.value)}
             className={inputClass}
@@ -188,8 +213,11 @@ export function EnquiryForm({
       </div>
 
       <div>
-        <label className={labelClass}>Subject *</label>
+        <label htmlFor="enquiry-subject" className={labelClass}>
+          Subject *
+        </label>
         <input
+          id="enquiry-subject"
           type="text"
           required
           value={subject}
@@ -200,15 +228,39 @@ export function EnquiryForm({
       </div>
 
       <div>
-        <label className={labelClass}>Message *</label>
+        <label htmlFor="enquiry-message" className={labelClass}>
+          Message *
+        </label>
         <textarea
+          id="enquiry-message"
           required
           rows={4}
           value={message}
           onChange={(e) => setMessage(e.target.value)}
-          placeholder="Share your location, enquiry details, or distribution territory..."
+          placeholder="Share your location, business enquiry details, or distribution territory (do not include personal patient medical records)..."
           className={inputClass}
         />
+      </div>
+
+      <div className="rounded-xl border border-slate-200/80 bg-[#FAFBFD] p-4">
+        <label htmlFor="enquiry-consent" className="flex cursor-pointer items-start gap-3 text-xs leading-relaxed text-slate-600">
+          <input
+            id="enquiry-consent"
+            type="checkbox"
+            required
+            checked={consentAccepted}
+            onChange={(e) => setConsentAccepted(e.target.checked)}
+            className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#0A1628]"
+          />
+          <span>
+            I consent to USA Pharma processing these contact details to respond to this enquiry in
+            accordance with the{" "}
+            <Link href="/privacy-policy" className="font-semibold text-blue-700 underline">
+              Privacy Policy
+            </Link>
+            , and confirm that no personal patient medical records or prescriptions are included.
+          </span>
+        </label>
       </div>
 
       <button

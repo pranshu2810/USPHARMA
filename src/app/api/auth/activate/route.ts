@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { activateAccountSchema } from "@/lib/validators";
+import { activateAccountSchema, readJsonWithLimit } from "@/lib/validators";
 import { getRequestClientMeta, hashPassword } from "@/lib/auth";
 import { consumeRateLimit } from "@/lib/rate-limit";
 import { verifyCsrfProtection } from "@/lib/csrf";
@@ -44,8 +44,11 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = await request.json();
-    const parsed = activateAccountSchema.safeParse(body);
+    const jsonBody = await readJsonWithLimit(request, 16384);
+    if (!jsonBody.ok) {
+      return NextResponse.json({ error: jsonBody.error }, { status: jsonBody.status });
+    }
+    const parsed = activateAccountSchema.safeParse(jsonBody.data);
     if (!parsed.success) {
       return NextResponse.json(
         { error: parsed.error.issues[0]?.message || "Invalid account activation request." },

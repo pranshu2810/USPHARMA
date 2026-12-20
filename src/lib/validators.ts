@@ -100,6 +100,25 @@ export const productWorkflowActionSchema = z.object({
   notes: z.string().trim().max(1000).optional().nullable(),
 });
 
+export async function readJsonWithLimit<T = unknown>(
+  request: Request,
+  maxBytes = 65536
+): Promise<{ ok: true; data: T } | { ok: false; status: number; error: string }> {
+  const lenHeader = request.headers.get("content-length");
+  if (lenHeader && Number(lenHeader) > maxBytes) {
+    return { ok: false, status: 413, error: "Request payload exceeds maximum allowed size." };
+  }
+  const raw = await request.text();
+  if (Buffer.byteLength(raw, "utf8") > maxBytes) {
+    return { ok: false, status: 413, error: "Request payload exceeds maximum allowed size." };
+  }
+  try {
+    return { ok: true, data: JSON.parse(raw) as T };
+  } catch {
+    return { ok: false, status: 400, error: "Invalid JSON payload." };
+  }
+}
+
 export const contactEnquirySchema = z.object({
   name: z.string().trim().min(2, "Full name is required").max(120),
   email: z.string().trim().email("Valid email address is required").max(150),
@@ -111,6 +130,9 @@ export const contactEnquirySchema = z.object({
   productId: z.string().trim().optional().nullable(),
   subject: z.string().trim().min(3, "Subject is required").max(200),
   message: z.string().trim().min(10, "Please provide at least 10 characters").max(3000),
+  consentAccepted: z.boolean().refine((v) => v === true, {
+    message: "Please confirm the Privacy Policy & Non-Clinical Data notice before submitting.",
+  }),
 });
 
 export const visitReportSubmitSchema = z.object({

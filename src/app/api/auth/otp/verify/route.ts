@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { otpVerifySchema } from "@/lib/validators";
+import { otpVerifySchema, readJsonWithLimit } from "@/lib/validators";
 import { createUserSession, getRequestClientMeta, setSessionCookie } from "@/lib/auth";
 import { consumeRateLimit } from "@/lib/rate-limit";
 import { verifyCsrfProtection } from "@/lib/csrf";
@@ -25,8 +25,11 @@ export async function POST(request: Request) {
     );
   }
 
-  const body = await request.json();
-  const parsed = otpVerifySchema.safeParse(body);
+  const jsonBody = await readJsonWithLimit(request, 16384);
+  if (!jsonBody.ok) {
+    return NextResponse.json({ error: jsonBody.error }, { status: jsonBody.status });
+  }
+  const parsed = otpVerifySchema.safeParse(jsonBody.data);
   if (!parsed.success) {
     return NextResponse.json(
       { error: parsed.error.issues[0]?.message || "Valid email and 6-digit OTP are required." },

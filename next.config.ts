@@ -3,9 +3,11 @@ import type { NextConfig } from "next";
 const isProd = process.env.NODE_ENV === "production";
 
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   serverExternalPackages: ["@node-rs/argon2", "nodemailer"],
   images: {
     unoptimized: false,
+    formats: ["image/avif", "image/webp"],
     remotePatterns: [],
   },
   async headers() {

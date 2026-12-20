@@ -9,8 +9,8 @@ export async function GET() {
   const profileId = guard.auth.user.employeeProfileId;
   if (!profileId) {
     return NextResponse.json(
-      { error: "No employee profile linked to this account." },
-      { status: 404 }
+      { error: "Forbidden: employee profile required for field portal endpoints." },
+      { status: 403 }
     );
   }
 

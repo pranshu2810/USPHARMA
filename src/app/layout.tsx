@@ -1,7 +1,8 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import Script from "next/script";
 import { MotionProvider } from "@/components/MotionPrimitives";
+import { getSiteUrl } from "@/lib/env";
 import "./globals.css";
 
 const inter = Inter({
@@ -22,9 +23,15 @@ const mono = JetBrains_Mono({
   display: "swap",
 });
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://usapharma.co.in";
+const siteUrl = getSiteUrl();
 const gaId = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
 const gscCode = process.env.NEXT_PUBLIC_GSC_VERIFICATION;
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: "#0A1628",
+};
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -45,6 +52,10 @@ export const metadata: Metadata = {
     "IDN PLUS Tablet",
     "V41-BOSTR Syrup",
   ],
+  icons: {
+    icon: "/icon.png",
+    apple: "/icon.png",
+  },
   alternates: {
     canonical: "/",
   },
@@ -57,6 +68,13 @@ export const metadata: Metadata = {
     description:
       "Verified pharmaceutical and nutraceutical products by USA Pharma (Dehradun & Bangalore).",
     images: [{ url: "/images/brand/usa-pharma-logo.png", alt: "USA Pharma Logo" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "USA Pharma | Innovative Medicinal Preparations",
+    description:
+      "Verified pharmaceutical and nutraceutical products by USA Pharma (Dehradun & Bangalore).",
+    images: ["/images/brand/usa-pharma-logo.png"],
   },
   verification: gscCode ? { google: gscCode } : undefined,
 };
@@ -77,7 +95,7 @@ export default function RootLayout({
               strategy="afterInteractive"
             />
             <Script id="ga4-init" strategy="afterInteractive">
-              {`window.dataLayer = window.dataLayer || []; function gtag(){dataLayer.push(arguments);} gtag('js', new Date()); gtag('config', '${gaId}');`}
+              {`window.dataLayer = window.dataLayer || []; function gtag(){dataLayer.push(arguments);} gtag('js', new Date()); gtag('config', '${gaId}', { anonymize_ip: true });`}
             </Script>
           </>
         ) : null}

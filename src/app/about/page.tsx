@@ -3,30 +3,40 @@ import React from "react";
 import Link from "next/link";
 import { Target, Compass, ArrowRight, ArrowUpRight, MapPin, Building2, Mail } from "lucide-react";
 import { getSiteContentSection } from "@/lib/site-content";
+import { buildBreadcrumbJsonLd, buildPageMetadata } from "@/lib/seo";
 import { PublicHeader } from "@/components/PublicHeader";
 import { PublicFooter } from "@/components/PublicFooter";
 import { HeroReveal, Reveal, StaggerGrid, StaggerItem } from "@/components/MotionPrimitives";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "About USA Pharma — Mission, Vision & Pharmaceutical Integrity",
   description:
     "Learn about USA Pharma, our commitment to safe and verified medicinal preparations, operations in Dehradun, Uttarakhand, and Head Office in Bangalore.",
-  alternates: { canonical: "/about" },
-};
+  path: "/about",
+});
 
 export default async function AboutPage() {
   const [about, offices] = await Promise.all([
     getSiteContentSection("about.company"),
     getSiteContentSection("contact.offices"),
   ]);
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
+    { name: "Home", path: "/" },
+    { name: "About Us", path: "/about" },
+  ]);
 
   return (
     <div className="flex min-h-screen flex-col bg-[#FAFBFD] text-[#0A1628]">
       <PublicHeader offices={offices} />
 
-      <main className="flex-1">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+      />
+
+      <main id="main-content" className="flex-1">
         {/* Editorial Masthead */}
         <section className="editorial-grid border-b border-slate-200/75 bg-white py-16 sm:py-24">
           <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">

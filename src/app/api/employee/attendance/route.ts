@@ -8,7 +8,7 @@ export async function POST(request: Request) {
 
   const profileId = guard.auth.user.employeeProfileId;
   if (!profileId) {
-    return NextResponse.json({ error: "Employee profile not found." }, { status: 404 });
+    return NextResponse.json({ error: "Forbidden: employee profile required." }, { status: 403 });
   }
 
   try {

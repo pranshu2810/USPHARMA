@@ -10,7 +10,12 @@ import {
 } from "@/lib/auth";
 import { hasPermission, parsePermissions } from "@/lib/permissions";
 import { saveUploadedProductImage, sanitizeStoredFilename } from "@/lib/upload";
-import { contactEnquirySchema, productCreateUpdateSchema } from "@/lib/validators";
+import {
+  contactEnquirySchema,
+  productCreateUpdateSchema,
+  readJsonWithLimit,
+} from "@/lib/validators";
+import { buildBreadcrumbJsonLd, buildWebsiteJsonLd } from "@/lib/seo";
 import {
   issueAuthToken,
   consumeAuthTokenByRawToken,
@@ -417,24 +422,51 @@ describe("USA Pharma Production Security, Auth & Governance Tests", () => {
     await expect(saveUploadedProductImage(fakePng)).rejects.toThrow(/Invalid image file signature/);
   });
 
-  it("validates and stores customer enquiries", async () => {
+  it("validates and stores customer enquiries with DPDP consent and rejects oversized payloads", async () => {
+    const missingConsent = contactEnquirySchema.safeParse({
+      name: "Dr. Test Partner",
+      email: "partner@example.com",
+      enquiryType: "BUSINESS_PARTNERSHIP",
+      subject: "Dehradun Stockist Enquiry",
+      message: "Looking for verified product distribution information in Dehradun.",
+      consentAccepted: false,
+    });
+    expect(missingConsent.success).toBe(false);
+
     const parsed = contactEnquirySchema.safeParse({
       name: "Dr. Test Partner",
       email: "partner@example.com",
       enquiryType: "BUSINESS_PARTNERSHIP",
       subject: "Dehradun Stockist Enquiry",
       message: "Looking for verified product distribution information in Dehradun.",
+      consentAccepted: true,
     });
     expect(parsed.success).toBe(true);
     if (!parsed.success) return;
 
+    const { consentAccepted: _consent, ...dbData } = parsed.data;
     const created = await prisma.contactEnquiry.create({
       data: {
-        ...parsed.data,
+        ...dbData,
         status: "NEW",
       },
     });
     createdIds.enquiries.push(created.id);
     expect(created.status).toBe("NEW");
+
+    const hugeReq = new Request("http://localhost:3000/api/enquiries", {
+      method: "POST",
+      body: JSON.stringify({ data: "x".repeat(40000) }),
+    });
+    const limitResult = await readJsonWithLimit(hugeReq, 32768);
+    expect(limitResult.ok).toBe(false);
+    if (!limitResult.ok) {
+      expect(limitResult.status).toBe(413);
+    }
+
+    const webJsonLd = buildWebsiteJsonLd();
+    expect(webJsonLd["@type"]).toBe("WebSite");
+    const crumbs = buildBreadcrumbJsonLd([{ name: "Home", path: "/" }]);
+    expect(crumbs["@type"]).toBe("BreadcrumbList");
   });
 });

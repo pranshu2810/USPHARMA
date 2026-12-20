@@ -7,8 +7,22 @@ const PRIVATE_PREFIXES = [
   "/forgot-password",
   "/reset-password",
   "/activate",
+  "/health",
   "/api",
 ];
+
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https://www.google-analytics.com",
+  "font-src 'self' data:",
+  "connect-src 'self' https://www.google-analytics.com https://region1.google-analytics.com",
+  "frame-ancestors 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+].join("; ");
 
 function getAllowedCorsOrigins(request: NextRequest): Set<string> {
   const raw = process.env.ALLOWED_ORIGINS || process.env.NEXT_PUBLIC_SITE_URL || "";
@@ -54,7 +68,12 @@ export function middleware(request: NextRequest) {
 
   const response = NextResponse.next();
 
-  // Keep private portals, auth endpoints, and APIs strictly out of search indexing
+  // Apply Content Security Policy on HTML/page routes (API upload reader sets its own sandbox CSP)
+  if (!pathname.startsWith("/api/")) {
+    response.headers.set("Content-Security-Policy", CONTENT_SECURITY_POLICY);
+  }
+
+  // Keep private portals, auth endpoints, health endpoints, and APIs strictly out of search indexing
   if (PRIVATE_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))) {
     response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
   }

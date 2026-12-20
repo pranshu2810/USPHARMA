@@ -6,6 +6,8 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, ShieldCheck, MessageSquarePlus, PackageCheck } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getSiteContentSection } from "@/lib/site-content";
+import { buildBreadcrumbJsonLd } from "@/lib/seo";
+import { getSiteUrl } from "@/lib/env";
 import { PublicHeader } from "@/components/PublicHeader";
 import { PublicFooter } from "@/components/PublicFooter";
 import { HeroReveal, Reveal } from "@/components/MotionPrimitives";
@@ -37,6 +39,12 @@ export async function generateMetadata({
       images: product.primaryImageUrl
         ? [{ url: product.primaryImageUrl, alt: product.name }]
         : undefined,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${product.name} | USA Pharma`,
+      description: product.shortSummary || `${product.name} by USA Pharma`,
+      images: product.primaryImageUrl ? [product.primaryImageUrl] : undefined,
     },
   };
 }
@@ -71,7 +79,12 @@ export default async function ProductDetailPage({
     return acc;
   }, {});
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://usapharma.co.in";
+  const siteUrl = getSiteUrl();
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
+    { name: "Home", path: "/" },
+    { name: "Products", path: "/products" },
+    { name: product.name, path: `/products/${product.slug}` },
+  ]);
   const productJsonLd = {
     "@context": "https://schema.org",
     "@type": "Product",
@@ -100,10 +113,10 @@ export default async function ProductDetailPage({
 
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify([productJsonLd, breadcrumbJsonLd]) }}
       />
 
-      <main className="flex-1 py-12 sm:py-16">
+      <main id="main-content" className="flex-1 py-12 sm:py-16">
         <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
           {/* Editorial Breadcrumb */}
           <div className="mb-8 flex items-center gap-3 font-mono text-xs text-slate-500">

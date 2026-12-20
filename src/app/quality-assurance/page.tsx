@@ -3,21 +3,26 @@ import React from "react";
 import Link from "next/link";
 import { ShieldCheck, FileCheck2, LockKeyhole, ClipboardCheck, ArrowRight } from "lucide-react";
 import { getSiteContentSection } from "@/lib/site-content";
+import { buildBreadcrumbJsonLd, buildPageMetadata } from "@/lib/seo";
 import { PublicHeader } from "@/components/PublicHeader";
 import { PublicFooter } from "@/components/PublicFooter";
 import { HeroReveal, Reveal, StaggerGrid, StaggerItem } from "@/components/MotionPrimitives";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Quality Assurance — USA Pharma",
   description:
     "USA Pharma's commitment to pharmaceutical quality, transparent composition information, and reliable healthcare distribution.",
-  alternates: { canonical: "/quality-assurance" },
-};
+  path: "/quality-assurance",
+});
 
 export default async function QualityAssurancePage() {
   const offices = await getSiteContentSection("contact.offices");
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
+    { name: "Home", path: "/" },
+    { name: "Quality Assurance", path: "/quality-assurance" },
+  ]);
   const pillars = [
     {
       icon: FileCheck2,
@@ -53,7 +58,12 @@ export default async function QualityAssurancePage() {
     <div className="flex min-h-screen flex-col bg-[#FAFBFD] text-[#0A1628]">
       <PublicHeader offices={offices} />
 
-      <main className="flex-1">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+      />
+
+      <main id="main-content" className="flex-1">
         <section className="editorial-grid border-b border-slate-200/75 bg-white py-16 sm:py-24">
           <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
             <HeroReveal delay={0.04} y={12}>

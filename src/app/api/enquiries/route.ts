@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { contactEnquirySchema } from "@/lib/validators";
+import { contactEnquirySchema, readJsonWithLimit } from "@/lib/validators";
 import { getRequestClientMeta } from "@/lib/auth";
 import { consumeRateLimit } from "@/lib/rate-limit";
 import { verifyCsrfProtection } from "@/lib/csrf";
@@ -28,8 +28,11 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = await request.json();
-    const parsed = contactEnquirySchema.safeParse(body);
+    const jsonBody = await readJsonWithLimit(request, 32768);
+    if (!jsonBody.ok) {
+      return NextResponse.json({ error: jsonBody.error }, { status: jsonBody.status });
+    }
+    const parsed = contactEnquirySchema.safeParse(jsonBody.data);
     if (!parsed.success) {
       return NextResponse.json(
         { error: parsed.error.issues[0]?.message || "Please verify your enquiry details." },

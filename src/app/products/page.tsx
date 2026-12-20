@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import React from "react";
 import { prisma } from "@/lib/prisma";
 import { getSiteContentSection } from "@/lib/site-content";
+import { buildBreadcrumbJsonLd, buildPageMetadata } from "@/lib/seo";
 import { PublicHeader } from "@/components/PublicHeader";
 import { PublicFooter } from "@/components/PublicFooter";
 import { ProductCatalogClient } from "@/components/ProductCatalogClient";
@@ -9,12 +10,12 @@ import { HeroReveal } from "@/components/MotionPrimitives";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "USA Pharma Products — Verified Pharmaceutical & Nutraceutical Catalogue",
   description:
     "Browse USA Pharma verified tablets, capsules, and syrups including V41 Multivitamin Tablet, DOLR-PRO Capsule, CACJO-GOLD Tablet, IDN PLUS LT Syrup, IDN PLUS Tablet, and V41-BOSTR Syrup.",
-  alternates: { canonical: "/products" },
-};
+  path: "/products",
+});
 
 export default async function ProductsPage() {
   const [offices, products] = await Promise.all([
@@ -26,6 +27,10 @@ export default async function ProductsPage() {
       },
       orderBy: { name: "asc" },
     }),
+  ]);
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
+    { name: "Home", path: "/" },
+    { name: "Products", path: "/products" },
   ]);
 
   const catalogItems = products.map((p) => ({
@@ -49,7 +54,12 @@ export default async function ProductsPage() {
     <div className="flex min-h-screen flex-col bg-[#FAFBFD] text-[#0A1628]">
       <PublicHeader offices={offices} />
 
-      <main className="flex-1">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+      />
+
+      <main id="main-content" className="flex-1">
         <section className="editorial-grid border-b border-slate-200/75 bg-white py-14 sm:py-20">
           <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
             <HeroReveal delay={0.04} y={12}>

@@ -3,6 +3,7 @@ import React from "react";
 import { Mail, MapPin, Building2, Clock } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getSiteContentSection } from "@/lib/site-content";
+import { buildBreadcrumbJsonLd, buildPageMetadata } from "@/lib/seo";
 import { PublicHeader } from "@/components/PublicHeader";
 import { PublicFooter } from "@/components/PublicFooter";
 import { EnquiryForm } from "@/components/EnquiryForm";
@@ -10,12 +11,12 @@ import { HeroReveal, Reveal } from "@/components/MotionPrimitives";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Contact USA Pharma — Dehradun & Bangalore Offices",
   description:
     "Contact USA Pharma (Sahastradhara Road, Dehradun - 248001, Uttarakhand and Head Office Bangalore) for product information, stockist partnerships, and business enquiries.",
-  alternates: { canonical: "/contact" },
-};
+  path: "/contact",
+});
 
 export default async function ContactPage({
   searchParams,
@@ -31,12 +32,21 @@ export default async function ContactPage({
       orderBy: { name: "asc" },
     }),
   ]);
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
+    { name: "Home", path: "/" },
+    { name: "Contact", path: "/contact" },
+  ]);
 
   return (
     <div className="flex min-h-screen flex-col bg-[#FAFBFD] text-[#0A1628]">
       <PublicHeader offices={offices} />
 
-      <main className="flex-1">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+      />
+
+      <main id="main-content" className="flex-1">
         <section className="editorial-grid border-b border-slate-200/75 bg-white py-14 sm:py-20">
           <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
             <HeroReveal delay={0.04} y={12}>

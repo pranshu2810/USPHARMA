@@ -1,0 +1,33 @@
+# Environment Mode
+APP_ENV="production"
+NODE_ENV="production"
+
+# Database (PostgreSQL 16 in production)
+DATABASE_URL="postgresql://usapharma:STRONG_PASSWORD@postgres:5432/usapharma_prod?schema=public"
+
+# Canonical URL & Strict CORS Origins
+NEXT_PUBLIC_SITE_URL="https://usapharma.co.in"
+ALLOWED_ORIGINS="https://usapharma.co.in,https://www.usapharma.co.in"
+
+# Cryptographic Secrets (generate with: openssl rand -hex 32)
+AUTH_TOKEN_SECRET="REPLACE_WITH_64_CHAR_RANDOM_HEX_SECRET"
+SESSION_COOKIE_NAME="usa_pharma_session"
+SESSION_TTL_HOURS="12"
+FORCE_SECURE_COOKIES="true"
+FORCE_STRICT_SECRETS="true"
+
+# Transactional Email ("resend" or "smtp")
+EMAIL_PROVIDER="resend"
+EMAIL_FROM="USA Pharma <noreply@usapharma.co.in>"
+EMAIL_REPLY_TO="usapharma07@gmail.com"
+ADMIN_ALERT_EMAIL="usapharma07@gmail.com"
+RESEND_API_KEY="re_replace_with_live_key"
+
+# Persistent Storage & Backup Retention
+UPLOAD_STORAGE_DIR="/app/storage/uploads"
+BACKUP_STORAGE_DIR="/app/storage/backups"
+BACKUP_RETENTION_DAYS="30"
+
+# Google Tools (optional; populate after domain verification)
+NEXT_PUBLIC_GA_MEASUREMENT_ID=""
+NEXT_PUBLIC_GSC_VERIFICATION=""

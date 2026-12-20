@@ -100,6 +100,11 @@ export function PublicFooter({ offices }: { offices?: PublicFooterOffices }) {
                   XML Sitemap
                 </Link>
               </li>
+              <li>
+                <Link href="/privacy-policy" className="transition-colors hover:text-white">
+                  Privacy Policy
+                </Link>
+              </li>
             </ul>
           </div>
 

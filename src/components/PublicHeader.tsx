@@ -28,6 +28,12 @@ export function PublicHeader({ offices }: { offices?: PublicOfficesProps }) {
 
   return (
     <header className="sticky top-0 z-50 border-b border-slate-200/75 bg-white/88 backdrop-blur-xl">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-2 focus:z-50 focus:rounded-full focus:bg-[#0A1628] focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-white"
+      >
+        Skip to main content
+      </a>
       {/* Subtle architectural corporate utility line */}
       <div className="border-b border-slate-100 bg-[#FAFBFD]/90 text-[11px] tracking-wide text-slate-500">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-1.5 sm:px-8 lg:px-10">

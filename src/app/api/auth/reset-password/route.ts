@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { resetPasswordSchema } from "@/lib/validators";
+import { resetPasswordSchema, readJsonWithLimit } from "@/lib/validators";
 import { getRequestClientMeta, hashPassword, revokeAllUserSessions } from "@/lib/auth";
 import { consumeRateLimit } from "@/lib/rate-limit";
 import { verifyCsrfProtection } from "@/lib/csrf";
@@ -42,8 +42,11 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = await request.json();
-    const parsed = resetPasswordSchema.safeParse(body);
+    const jsonBody = await readJsonWithLimit(request, 16384);
+    if (!jsonBody.ok) {
+      return NextResponse.json({ error: jsonBody.error }, { status: jsonBody.status });
+    }
+    const parsed = resetPasswordSchema.safeParse(jsonBody.data);
     if (!parsed.success) {
       return NextResponse.json(
         { error: parsed.error.issues[0]?.message || "Invalid reset password input." },

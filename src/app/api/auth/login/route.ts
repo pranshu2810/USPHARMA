@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { loginSchema } from "@/lib/validators";
+import { loginSchema, readJsonWithLimit } from "@/lib/validators";
 import {
   createUserSession,
   getRequestClientMeta,
@@ -39,8 +39,11 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = await request.json();
-    const parsed = loginSchema.safeParse(body);
+    const jsonBody = await readJsonWithLimit(request, 16384);
+    if (!jsonBody.ok) {
+      return NextResponse.json({ error: jsonBody.error }, { status: jsonBody.status });
+    }
+    const parsed = loginSchema.safeParse(jsonBody.data);
     if (!parsed.success) {
       return NextResponse.json(
         { error: parsed.error.issues[0]?.message || "Invalid credentials payload" },

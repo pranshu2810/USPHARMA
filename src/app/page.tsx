@@ -15,9 +15,11 @@ import {
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getSiteContentSection } from "@/lib/site-content";
+import { buildWebsiteJsonLd } from "@/lib/seo";
+import { getSiteUrl } from "@/lib/env";
 import { PublicHeader } from "@/components/PublicHeader";
 import { PublicFooter } from "@/components/PublicFooter";
-import { MolecularStructure } from "@/components/MolecularStructure";
+import { HomeMolecularStage } from "@/components/HomeMolecularStage";
 import {
   HeroReveal,
   Reveal,
@@ -40,7 +42,8 @@ export default async function HomePage() {
     }),
   ]);
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://usapharma.co.in";
+  const siteUrl = getSiteUrl();
+  const websiteJsonLd = buildWebsiteJsonLd();
   const orgJsonLd = {
     "@context": "https://schema.org",
     "@type": "Organization",
@@ -67,10 +70,10 @@ export default async function HomePage() {
 
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(orgJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify([orgJsonLd, websiteJsonLd]) }}
       />
 
-      <main className="flex-1">
+      <main id="main-content" className="flex-1">
         {/* 1. Spacious Editorial Hero with Signature 3D Molecular Visual */}
         <section className="editorial-grid relative overflow-hidden border-b border-slate-200/75 bg-gradient-to-b from-white via-[#FAFBFD] to-[#F4F7FB]">
           <div
@@ -154,7 +157,7 @@ export default async function HomePage() {
             {/* Right Column: Interactive 3D Molecular Signature Visual */}
             <div className="relative lg:col-span-6">
               <ParallaxFloat distance={20}>
-                <MolecularStructure />
+                <HomeMolecularStage />
               </ParallaxFloat>
               <div className="mt-2 flex items-center justify-center gap-3 text-center lg:justify-end lg:pr-4">
                 <span className="h-px w-8 bg-slate-300" aria-hidden="true" />
