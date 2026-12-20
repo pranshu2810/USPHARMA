@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = buildPageMetadata({
   title: "USA Pharma Products — Verified Pharmaceutical & Nutraceutical Catalogue",
   description:
-    "Browse USA Pharma verified tablets, capsules, and syrups including V41 Multivitamin Tablet, DOLR-PRO Capsule, CACJO-GOLD Tablet, IDN PLUS LT Syrup, IDN PLUS Tablet, and V41-BOSTR Syrup.",
+    "Browse all 9 USA Pharma verified tablets, capsules, and syrups including V41 Multivitamin Tablet, DOLR-PRO Capsule, CACJO-GOLD Tablet, IDN PLUS LT Syrup, IDN PLUS LT Liver Tonic, IDN PLUS Tablet, IDN PLUS Multi Digestive Enzyme Tablets, V41-BOSTR Syrup, and V41-BOSTR Sugar Free Syrup.",
   path: "/products",
 });
 

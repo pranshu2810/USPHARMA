@@ -51,6 +51,9 @@ export const metadata: Metadata = {
     "IDN PLUS LT Syrup",
     "IDN PLUS Tablet",
     "V41-BOSTR Syrup",
+    "V41-BOSTR Sugar Free Syrup",
+    "IDN PLUS Multi Digestive Enzyme Tablets",
+    "IDN PLUS LT Liver Tonic",
   ],
   icons: {
     icon: "/icon.png",

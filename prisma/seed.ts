@@ -247,9 +247,31 @@ async function main() {
     empProfiles[emp.employeeCode] = profile.id;
   }
 
-  // 4. Seed ONLY Verified Products from https://usapharma.co.in/
+  // 4. Seed Verified Products (Original 6 from usapharma.co.in + 3 Amazon India listings)
   // Strictly preserving verified compositions, pack sizes, MRPs, and images without inventing unverified medical claims.
-  const verifiedProducts = [
+  interface VerifiedProductSeed {
+    slug: string;
+    sku: string;
+    name: string;
+    genericName?: string;
+    productType: string;
+    dosageForm: string;
+    category: string;
+    packSize: string;
+    mrpLabel: string;
+    mrpAmount: number;
+    primaryImageUrl: string;
+    shortSummary: string;
+    description: string | null;
+    dosageInstructions?: string;
+    storageInstructions?: string;
+    regulatoryInfo?: string;
+    manufacturerInfo?: string;
+    verificationNote: string;
+    ingredients: { section: string; name: string; strength: string | null; unit: string | null }[];
+  }
+
+  const verifiedProducts: VerifiedProductSeed[] = [
     {
       slug: "v41-multivitamin-tablet",
       sku: "USA-V41-TAB",
@@ -478,6 +500,118 @@ async function main() {
         { section: "Key Ingredients (Each 10 ml Contains)", name: "Cyanocobalamin", strength: "2.2", unit: "MCG" },
       ],
     },
+    {
+      slug: "v41-bostr-sugar-free-syrup",
+      sku: "V41BOSTR200ML",
+      name: "V41-BOSTR SUGAR FREE SYRUP",
+      genericName: "Multivitamin, Iron & Multimineral Syrup (Mixed Fruit Flavour, 200 ml)",
+      productType: "Health Supplement",
+      dosageForm: "Syrup",
+      category: "Multivitamin & Iron Syrup",
+      packSize: "200 ml Bottle",
+      mrpLabel: "₹220 / 200 ml",
+      mrpAmount: 220,
+      primaryImageUrl: "/images/products/v41-bostr-sugar-free-syrup.png",
+      shortSummary:
+        "Sugar-free mixed fruit flavour health restorative syrup with Protein Hydrolysate, Ferric Ammonium Citrate, Zinc, Manganese, and Vitamin B-Complex (200 ml).",
+      description:
+        "A natural health restorative sugar-free mixed fruit flavour formulation enriched with Protein Hydrolysate, Ferric Ammonium Citrate (Iron), Zinc Sulphate, Manganese Sulphate, Vitamin B-Complex (B2, B3, B5, B6, B12), and Folic Acid in a sorbitol base. Listed on Amazon India (ASIN: B0GXQ1KKP1).",
+      dosageInstructions:
+        "As directed by the Dietician. Do not exceed the daily recommended usage. Keep out of reach of children.",
+      storageInstructions:
+        "Store in a cool, dry & dark place below 23°C. Protect from direct sunlight & moisture.",
+      regulatoryInfo:
+        "Health Supplement. Not For Medicinal Use. Not intended to diagnose, treat, cure or prevent any disease or disorder. FSSAI Lic No.: 12122999000234",
+      manufacturerInfo:
+        "Manufactured in India by: OM SAI HEALTHCARE (An ISO 9001:2015 & WHO-GMP Certified Company), Plot No. 22, Sector 4, Mubarakpur, S.A.S Nagar, Mohali, Derabassi, Punjab 140201 | Marketed by: U.S.A. PHARMA, Sahastradhara Road, Dehradun - 248001, Uttarakhand",
+      verificationNote:
+        "Verified from official V41-Bostr Sugar Free 200ml carton artwork and Amazon India listing https://www.amazon.in/dp/B0GXQ1KKP1.",
+      ingredients: [
+        { section: "Nutritional Information (Per 10 ml)", name: "Energy Value", strength: "3.22", unit: "kcal" },
+        { section: "Nutritional Information (Per 10 ml)", name: "Carbohydrates", strength: "0.325", unit: "g" },
+        { section: "Nutritional Information (Per 10 ml)", name: "Dietary Fibre", strength: "0.11", unit: "g" },
+        { section: "Nutritional Information (Per 10 ml)", name: "Fat", strength: "0.1", unit: "g" },
+        { section: "Composition (Per 10 ml)", name: "Protein Hydrolysate", strength: "1500", unit: "mg" },
+        { section: "Composition (Per 10 ml)", name: "Ferric Ammonium Citrate", strength: "89.2", unit: "mg" },
+        { section: "Composition (Per 10 ml)", name: "Zinc (Zinc Sulphate)", strength: "10", unit: "mg" },
+        { section: "Composition (Per 10 ml)", name: "Vitamin B3 (Nicotinamide)", strength: "10", unit: "mg" },
+        { section: "Composition (Per 10 ml)", name: "Manganese (Manganese Sulphate)", strength: "4", unit: "mg" },
+        { section: "Composition (Per 10 ml)", name: "Vitamin B5 (D-Panthenol)", strength: "2.5", unit: "mg" },
+        { section: "Composition (Per 10 ml)", name: "Vitamin B2 (Riboflavin)", strength: "0.5", unit: "mg" },
+        { section: "Composition (Per 10 ml)", name: "Vitamin B6 (Pyridoxine HCl)", strength: "0.5", unit: "mg" },
+        { section: "Composition (Per 10 ml)", name: "Folic Acid", strength: "150", unit: "mcg" },
+        { section: "Composition (Per 10 ml)", name: "Vitamin B12 (Cyanocobalamin)", strength: "0.5", unit: "mcg" },
+        {
+          section: "Other Ingredients",
+          name: "Sorbitol Base, Xanthangum (INS 415), Humectant (INS 420(i)), Sequestrant (INS 386), Acidity Regulator (INS 330), Sweetener (954 (iv)), Class II Preservatives (INS 211), Polysorbates",
+          strength: null,
+          unit: null,
+        },
+      ],
+    },
+    {
+      slug: "idn-plus-digestive-enzyme-100-tablets",
+      sku: "IDN-PLUS-100TAB",
+      name: "IDN PLUS MULTI DIGESTIVE ENZYME TABLETS",
+      genericName: "Digestive Enzyme Tablets (10 x 10 Box Pack)",
+      productType: "Nutraceutical Product",
+      dosageForm: "Tablet",
+      category: "Digestive Enzymes",
+      packSize: "10 x 10 Tablets (100 Count)",
+      mrpLabel: "₹2,100 / Box (100 Tabs)",
+      mrpAmount: 2100,
+      primaryImageUrl: "/images/products/idn-plus-digestive-enzyme-100-tablets.png",
+      shortSummary:
+        "10 x 10 box presentation of Multi Digestive Enzyme Tablets with Papain, Fungal Diastase, Alpha Amylase, Lactase, Glucoamylase, Cellulase, Activated Charcoal, and Simethicone.",
+      description:
+        "Complete digestive support tablets formulated with Digestive Enzyme Blend, Papain, Fungal Diastase, Alpha Amylase, Lactase, Glucoamylase, Cellulase, Dried Yeast, Activated Charcoal, and Simethicone in a 10 x 10 (100 count) box pack. Listed on Amazon India (ASIN: B0GV7FGJN3).",
+      dosageInstructions: "Recommended 1–2 tablets daily or as advised by a healthcare professional.",
+      manufacturerInfo:
+        "Manufactured & Packed by: OM SAI HEALTHCARE, Plot No. 22, Sector 4, Mubarakpur, S.A.S Nagar, Mohali, Derabassi, Punjab – 140201, India | Marketed by: U.S.A. PHARMA",
+      verificationNote:
+        "Verified from Amazon India listing https://www.amazon.in/dp/B0GV7FGJN3 (Item Part Number: IDN-PLUS-100TAB, Net Quantity: 100.0 Count).",
+      ingredients: [
+        { section: "Key Ingredients (Listing Specification)", name: "Digestive Enzyme Blend", strength: null, unit: null },
+        { section: "Key Ingredients (Listing Specification)", name: "Papain", strength: null, unit: null },
+        { section: "Key Ingredients (Listing Specification)", name: "Fungal Diastase", strength: null, unit: null },
+        { section: "Key Ingredients (Listing Specification)", name: "Alpha Amylase", strength: null, unit: null },
+        { section: "Key Ingredients (Listing Specification)", name: "Lactase", strength: null, unit: null },
+        { section: "Key Ingredients (Listing Specification)", name: "Glucoamylase", strength: null, unit: null },
+        { section: "Key Ingredients (Listing Specification)", name: "Cellulase", strength: null, unit: null },
+        { section: "Key Ingredients (Listing Specification)", name: "Dried Yeast", strength: null, unit: null },
+        { section: "Key Ingredients (Listing Specification)", name: "Activated Charcoal", strength: null, unit: null },
+        { section: "Key Ingredients (Listing Specification)", name: "Simethicone", strength: null, unit: null },
+      ],
+    },
+    {
+      slug: "idn-plus-lt-liver-tonic-200ml",
+      sku: "IDN-PLUS-LT-200ML",
+      name: "IDN PLUS LT LIVER TONIC (200ML)",
+      genericName: "Hepato-Protective Liver Tonic (Sugar Free, Mixed Fruit Flavour)",
+      productType: "Nutraceutical Product",
+      dosageForm: "Syrup",
+      category: "Liver Support Supplement",
+      packSize: "200 ml Bottle",
+      mrpLabel: "₹220 / 200 ml",
+      mrpAmount: 220,
+      primaryImageUrl: "/images/products/idn-plus-lt-liver-tonic-200ml.png",
+      shortSummary:
+        "Sugar-free mixed fruit flavour advanced hepato-protective liver tonic with Silymarin, L-Ornithine-L-Aspartate, Calcium-D-Pantothenate, Metadoxine, Choline, and Vitamin B-Complex (200 ml).",
+      description:
+        "Advanced hepato-protective sugar-free liver support syrup in Mixed Fruit Flavour (200 ml bottle), formulated with Silymarin, L-Ornithine-L-Aspartate, Calcium-D-Pantothenate, Metadoxine, Choline, and Vitamin B-Complex. Listed on Amazon India (ASIN: B0GX62H178).",
+      manufacturerInfo:
+        "Manufactured & Packed by: OM SAI HEALTHCARE, Plot No. 22, Sector 4, Mubarakpur, S.A.S Nagar, Mohali, Derabassi, Punjab – 140201, India",
+      verificationNote:
+        "Verified from packaging artwork and Amazon India listing https://www.amazon.in/dp/B0GX62H178 (Item Part Number: IDN-PLUS-LT-200ML, Net Quantity: 200.0 ml).",
+      ingredients: [
+        { section: "Key Ingredients (Listing & Pack Specification)", name: "Silymarin", strength: null, unit: null },
+        { section: "Key Ingredients (Listing & Pack Specification)", name: "L-Ornithine-L-Aspartate", strength: null, unit: null },
+        { section: "Key Ingredients (Listing & Pack Specification)", name: "Calcium-D-Pantothenate", strength: null, unit: null },
+        { section: "Key Ingredients (Listing & Pack Specification)", name: "Metadoxine", strength: null, unit: null },
+        { section: "Key Ingredients (Listing & Pack Specification)", name: "Choline", strength: null, unit: null },
+        { section: "Key Ingredients (Listing & Pack Specification)", name: "Vitamin B-Complex", strength: null, unit: null },
+      ],
+    },
   ];
 
   for (const prod of verifiedProducts) {
@@ -488,6 +622,7 @@ async function main() {
           slug: prod.slug,
           sku: prod.sku,
           name: prod.name,
+          genericName: prod.genericName ?? null,
           productType: prod.productType,
           dosageForm: prod.dosageForm,
           category: prod.category,
@@ -497,6 +632,10 @@ async function main() {
           primaryImageUrl: prod.primaryImageUrl,
           shortSummary: prod.shortSummary,
           description: prod.description,
+          dosageInstructions: prod.dosageInstructions ?? null,
+          storageInstructions: prod.storageInstructions ?? null,
+          regulatoryInfo: prod.regulatoryInfo ?? null,
+          manufacturerInfo: prod.manufacturerInfo ?? null,
           verificationNote: prod.verificationNote,
           approvalStatus: "APPROVED",
           isPublished: true,
