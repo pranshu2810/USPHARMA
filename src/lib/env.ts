@@ -59,7 +59,7 @@ export function getEmailConfig() {
   const smtpSecure = process.env.SMTP_SECURE === "true" || smtpPort === 465;
   const smtpUser = process.env.SMTP_USER?.trim() || "";
   const smtpPass = process.env.SMTP_PASS?.trim() || "";
-  const from = process.env.EMAIL_FROM?.trim() || "USA Pharma <noreply@usapharma.co.in>";
+  const from = process.env.EMAIL_FROM?.trim() || "USA Pharma <noreply@mail.usapharma.org>";
   const replyTo = process.env.EMAIL_REPLY_TO?.trim() || "usapharma07@gmail.com";
   const adminAlertEmail = process.env.ADMIN_ALERT_EMAIL?.trim() || "usapharma07@gmail.com";
 

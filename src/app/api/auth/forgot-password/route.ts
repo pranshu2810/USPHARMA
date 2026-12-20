@@ -87,6 +87,7 @@ export async function POST(request: Request) {
         subject: emailPayload.subject,
         html: emailPayload.html,
         text: emailPayload.text,
+        idempotencyKey: `password-reset/${issued.id}`,
       });
 
       await logAudit({

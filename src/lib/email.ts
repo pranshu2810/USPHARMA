@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer";
+import { Resend } from "resend";
 import { getEmailConfig, isProductionRuntime } from "@/lib/env";
 import { logger } from "@/lib/logger";
 
@@ -8,6 +9,7 @@ export interface SendEmailInput {
   html: string;
   text: string;
   replyTo?: string;
+  idempotencyKey?: string;
 }
 
 export interface SendEmailResult {
@@ -60,42 +62,60 @@ export async function sendTransactionalEmail(input: SendEmailInput): Promise<Sen
       logger.error("email_misconfigured", { provider: "resend", reason: "RESEND_API_KEY missing" });
       return { delivered: false, provider: "resend", error: "Resend API key is not configured." };
     }
-    try {
-      const response = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${cfg.resendApiKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          from: cfg.from,
-          to: [input.to],
-          subject: input.subject,
-          html: input.html,
-          text: input.text,
-          reply_to: input.replyTo || cfg.replyTo,
-        }),
-      });
-      const json = (await response.json().catch(() => ({}))) as { id?: string; message?: string };
-      if (!response.ok) {
-        logger.error("email_delivery_failed", {
-          provider: "resend",
-          status: response.status,
-          error: json.message || "Unknown Resend error",
-        });
-        return {
-          delivered: false,
-          provider: "resend",
-          error: json.message || "Email provider rejected delivery.",
-        };
+    const resend = new Resend(cfg.resendApiKey);
+    const maxAttempts = 3;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        const { data, error } = await resend.emails.send(
+          {
+            from: cfg.from,
+            to: [input.to],
+            subject: input.subject,
+            html: input.html,
+            text: input.text,
+            replyTo: input.replyTo || cfg.replyTo,
+          },
+          input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : undefined
+        );
+
+        if (!error && data?.id) {
+          logger.info("email_delivered", { provider: "resend", messageId: data.id, to: input.to });
+          return { delivered: true, provider: "resend", messageId: data.id };
+        }
+
+        const statusCode = (error as { statusCode?: number | null } | null)?.statusCode ?? null;
+        const retryAfterHeader = (error as { headers?: Record<string, string> } | null)?.headers?.[
+          "retry-after"
+        ];
+        const isTransient = statusCode === 429 || (statusCode !== null && statusCode >= 500);
+        const errorMsg = error?.message || "Email provider rejected delivery.";
+
+        if (!isTransient || attempt === maxAttempts) {
+          logger.error("email_delivery_failed", {
+            provider: "resend",
+            statusCode,
+            attempt,
+            error: errorMsg,
+          });
+          return { delivered: false, provider: "resend", error: errorMsg };
+        }
+
+        const retrySec = retryAfterHeader ? Number(retryAfterHeader) : 0;
+        const delayMs =
+          Number.isFinite(retrySec) && retrySec > 0
+            ? Math.min(retrySec * 1000, 5000)
+            : 400 * attempt;
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "Network error sending email";
+        if (attempt === maxAttempts) {
+          logger.error("email_delivery_exception", { provider: "resend", attempt, error: msg });
+          return { delivered: false, provider: "resend", error: msg };
+        }
+        await new Promise((resolve) => setTimeout(resolve, 400 * attempt));
       }
-      logger.info("email_delivered", { provider: "resend", messageId: json.id, to: input.to });
-      return { delivered: true, provider: "resend", messageId: json.id };
-    } catch (error) {
-      const msg = error instanceof Error ? error.message : "Network error sending email";
-      logger.error("email_delivery_exception", { provider: "resend", error: msg });
-      return { delivered: false, provider: "resend", error: msg };
     }
+    return { delivered: false, provider: "resend", error: "Email delivery exhausted retries." };
   }
 
   if (cfg.provider === "smtp") {

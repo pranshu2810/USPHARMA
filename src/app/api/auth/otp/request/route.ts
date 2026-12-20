@@ -85,6 +85,7 @@ export async function POST(request: Request) {
       subject: emailPayload.subject,
       html: emailPayload.html,
       text: emailPayload.text,
+      idempotencyKey: `otp/${issued.id}`,
     });
 
     await logAudit({
