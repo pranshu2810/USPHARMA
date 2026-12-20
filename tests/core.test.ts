@@ -264,21 +264,31 @@ describe("USA Pharma Production Security, Auth & Governance Tests", () => {
     const roles = await prisma.role.findMany({ orderBy: { code: "asc" } });
     expect(roles.map((r) => r.code)).toEqual(["ADMIN", "EMPLOYEE"]);
 
-    const admin = await prisma.user.findUnique({
-      where: { email: "admin@usapharma.co.in" },
-      include: { role: true },
-    });
-    expect(admin).not.toBeNull();
-    if (!admin) return;
+    const adminRole = roles.find((r) => r.code === "ADMIN");
+    expect(adminRole).toBeDefined();
+    if (!adminRole) return;
 
-    const { token } = await createUserSession(admin.id, {
+    const tempAdmin = await prisma.user.create({
+      data: {
+        email: `rbac.admin.${Date.now()}@usapharma.co.in`,
+        employeeCode: `ADM-${Date.now()}`,
+        name: "RBAC Test Admin",
+        passwordHash: await hashPassword("RbacAdmin#2026"),
+        roleId: adminRole.id,
+        status: "ACTIVE",
+        isActive: true,
+      },
+    });
+    createdIds.users.push(tempAdmin.id);
+
+    const { token } = await createUserSession(tempAdmin.id, {
       userAgent: "vitest",
       ipAddress: "127.0.0.1",
     });
 
     const ctx = await getSessionFromToken(token);
     expect(ctx).not.toBeNull();
-    expect(ctx?.user.email).toBe("admin@usapharma.co.in");
+    expect(ctx?.user.email).toBe(tempAdmin.email);
     expect(ctx?.user.roleCode).toBe("ADMIN");
     expect(hasPermission(ctx?.user.permissions ?? [], "products:approve")).toBe(true);
     expect(hasPermission(ctx?.user.permissions ?? [], "products:delete")).toBe(true);
