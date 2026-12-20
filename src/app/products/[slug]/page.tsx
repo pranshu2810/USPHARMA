@@ -93,7 +93,13 @@ export default async function ProductDetailPage({
     brand: { "@type": "Brand", name: "USA Pharma" },
     ...(product.sku ? { sku: product.sku } : {}),
     ...(product.shortSummary ? { description: product.shortSummary } : {}),
-    ...(product.primaryImageUrl ? { image: `${siteUrl}${product.primaryImageUrl}` } : {}),
+    ...(product.primaryImageUrl
+      ? {
+          image: product.primaryImageUrl.startsWith("http")
+            ? product.primaryImageUrl
+            : `${siteUrl}${product.primaryImageUrl}`,
+        }
+      : {}),
   };
 
   const optionalClinicalSections = [

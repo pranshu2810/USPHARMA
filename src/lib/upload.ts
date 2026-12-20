@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { put } from "@vercel/blob";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024; // 5 MB
 
@@ -60,10 +61,26 @@ export async function saveUploadedProductImage(file: File): Promise<{
     throw new Error("Invalid image file signature. File content does not match PNG, JPEG, or WEBP.");
   }
 
+  const filename = `${crypto.randomUUID()}.${detectedExt}`;
+  const mimeType =
+    detectedExt === "png" ? "image/png" : detectedExt === "jpg" ? "image/jpeg" : "image/webp";
+
+  if (process.env.BLOB_READ_WRITE_TOKEN?.trim()) {
+    const blob = await put(`products/${filename}`, buffer, {
+      access: "public",
+      contentType: mimeType,
+      addRandomSuffix: false,
+    });
+    return {
+      filename,
+      url: blob.url,
+      sizeBytes: buffer.length,
+      mimeType,
+    };
+  }
+
   const uploadDir = getUploadDir();
   await fs.mkdir(uploadDir, { recursive: true });
-
-  const filename = `${crypto.randomUUID()}.${detectedExt}`;
   const targetPath = path.join(uploadDir, filename);
   await fs.writeFile(targetPath, buffer);
 
@@ -71,7 +88,7 @@ export async function saveUploadedProductImage(file: File): Promise<{
     filename,
     url: `/api/files/${filename}`,
     sizeBytes: buffer.length,
-    mimeType: detectedExt === "png" ? "image/png" : detectedExt === "jpg" ? "image/jpeg" : "image/webp",
+    mimeType,
   };
 }
 
