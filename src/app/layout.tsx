@@ -67,14 +67,22 @@ export const metadata: Metadata = {
     title: "USA Pharma | Innovative Medicinal Preparations",
     description:
       "Verified pharmaceutical and nutraceutical products by USA Pharma (Dehradun & Bangalore).",
-    images: [{ url: "/images/brand/usa-pharma-logo.png", alt: "USA Pharma Logo" }],
+    images: [
+      {
+        url: "/images/brand/usa-pharma-og.png",
+        width: 1200,
+        height: 630,
+        type: "image/png",
+        alt: "USA Pharma — Innovative Medicinal Preparations",
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
     title: "USA Pharma | Innovative Medicinal Preparations",
     description:
       "Verified pharmaceutical and nutraceutical products by USA Pharma (Dehradun & Bangalore).",
-    images: ["/images/brand/usa-pharma-logo.png"],
+    images: ["/images/brand/usa-pharma-og.png"],
   },
   verification: gscCode ? { google: gscCode } : undefined,
 };

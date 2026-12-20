@@ -13,7 +13,7 @@ export function buildPageMetadata(input: {
     ? input.image.startsWith("http")
       ? input.image
       : `${baseUrl}${input.image}`
-    : `${baseUrl}/images/brand/usa-pharma-logo.png`;
+    : `${baseUrl}/images/brand/usa-pharma-og.png`;
 
   return {
     title: input.title,
@@ -26,7 +26,11 @@ export function buildPageMetadata(input: {
       siteName: "USA Pharma",
       title: input.title,
       description: input.description,
-      images: [{ url: imageUrl, alt: input.title }],
+      images: [
+        input.image
+          ? { url: imageUrl, alt: input.title }
+          : { url: imageUrl, width: 1200, height: 630, type: "image/png", alt: input.title },
+      ],
     },
     twitter: {
       card: "summary_large_image",
