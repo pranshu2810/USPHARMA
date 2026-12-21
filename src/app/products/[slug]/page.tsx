@@ -5,7 +5,7 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowUpRight, ShieldCheck, MessageSquarePlus, PackageCheck } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { getSiteContentSection } from "@/lib/site-content";
+import { getSiteContentSection, runWithBuildDbFallback } from "@/lib/site-content";
 import {
   buildBreadcrumbJsonLd,
   buildOrganizationJsonLd,
@@ -17,6 +17,18 @@ import { PublicFooter } from "@/components/PublicFooter";
 import { HeroReveal, Reveal } from "@/components/MotionPrimitives";
 
 export const revalidate = 300;
+export const dynamicParams = true;
+
+export async function generateStaticParams() {
+  return runWithBuildDbFallback(
+    () =>
+      prisma.product.findMany({
+        where: { approvalStatus: "APPROVED", isPublished: true },
+        select: { slug: true },
+      }),
+    []
+  );
+}
 
 function buildProductSeoTitle(name: string, dosageForm: string): string {
   const withSuffix = `${name} — ${dosageForm} Details`;
@@ -41,8 +53,11 @@ function buildProductSeoDescription(product: {
   ]
     .filter(Boolean)
     .join(", ");
-  const extra = specParts ? ` ${specParts}. View composition and business enquiry details.` : " View verified composition and enquiry details from USA Pharma.";
-  return `${base.replace(/\.+$/, "")}.${extra}`;
+  const extra = specParts ? ` ${specParts}.` : " Verified composition & enquiry details.";
+  const combined = `${base.replace(/\.+$/, "")}.${extra}`;
+  return combined.length <= 145
+    ? `${combined} Enquiry details available.`
+    : combined;
 }
 
 export async function generateMetadata({
