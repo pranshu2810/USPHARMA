@@ -1,33 +1,60 @@
 import type { Metadata } from "next";
 import React from "react";
 import { prisma } from "@/lib/prisma";
-import { getSiteContentSection } from "@/lib/site-content";
-import { buildBreadcrumbJsonLd, buildPageMetadata } from "@/lib/seo";
+import { getSiteContentSection, runWithBuildDbFallback } from "@/lib/site-content";
+import {
+  absoluteUrl,
+  buildBreadcrumbJsonLd,
+  buildOrganizationJsonLd,
+  buildPageMetadata,
+} from "@/lib/seo";
 import { PublicHeader } from "@/components/PublicHeader";
 import { PublicFooter } from "@/components/PublicFooter";
 import { ProductCatalogClient } from "@/components/ProductCatalogClient";
 import { HeroReveal } from "@/components/MotionPrimitives";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 300;
 
 export const metadata: Metadata = buildPageMetadata({
-  title: "USA Pharma Products — Verified Pharmaceutical & Nutraceutical Catalogue",
+  title: "Product Catalogue — Verified Formulations",
   description:
-    "Browse USA Pharma verified tablets, capsules, and syrups including V41 Multivitamin Tablet, DOLR-PRO Capsule, CACJO-GOLD Tablet, CACJO-GOLD Women Syrup, IDN PLUS LT Syrup, IDN PLUS LT Liver Tonic, IDN PLUS Tablet, IDN PLUS Multi Digestive Enzyme Tablets, V41-BOSTR Sugar Free Syrup, LTOP-MAX Tablet, and LTOP-MAX Fever Syrup.",
+    "Browse verified tablets, capsules, and syrups by USA Pharma. Inspect active compositions, pack sizes, and submit stockist or product enquiries.",
   path: "/products",
 });
 
 export default async function ProductsPage() {
   const [offices, products] = await Promise.all([
     getSiteContentSection("contact.offices"),
-    prisma.product.findMany({
-      where: { approvalStatus: "APPROVED", isPublished: true },
-      include: {
-        ingredients: { select: { name: true } },
-      },
-      orderBy: { name: "asc" },
-    }),
+    runWithBuildDbFallback(
+      () =>
+        prisma.product.findMany({
+          where: { approvalStatus: "APPROVED", isPublished: true },
+          include: {
+            ingredients: { select: { name: true } },
+          },
+          orderBy: { name: "asc" },
+        }),
+      []
+    ),
   ]);
+  const orgJsonLd = buildOrganizationJsonLd(offices);
+  const collectionJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name: "USA Pharma Product Catalogue",
+    url: absoluteUrl("/products"),
+    publisher: { "@id": `${absoluteUrl("/")}#organization` },
+    mainEntity: {
+      "@type": "ItemList",
+      numberOfItems: products.length,
+      itemListElement: products.map((p, idx) => ({
+        "@type": "ListItem",
+        position: idx + 1,
+        name: p.name,
+        url: absoluteUrl(`/products/${p.slug}`),
+      })),
+    },
+  };
   const breadcrumbJsonLd = buildBreadcrumbJsonLd([
     { name: "Home", path: "/" },
     { name: "Products", path: "/products" },
@@ -56,7 +83,9 @@ export default async function ProductsPage() {
 
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify([collectionJsonLd, orgJsonLd, breadcrumbJsonLd]),
+        }}
       />
 
       <main id="main-content" className="flex-1">

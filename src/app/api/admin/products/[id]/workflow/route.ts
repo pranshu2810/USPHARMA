@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getRequestClientMeta, requireApiAuth } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
-import { productWorkflowActionSchema } from "@/lib/validators";
+import { parseJsonBody, productWorkflowActionSchema } from "@/lib/validators";
 import { logAudit, logProductAudit } from "@/lib/audit";
+import { logger } from "@/lib/logger";
 
 export async function POST(
   request: Request,
@@ -19,16 +21,12 @@ export async function POST(
   }
 
   try {
-    const body = await request.json();
-    const parsed = productWorkflowActionSchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json(
-        { error: parsed.error.issues[0]?.message || "Invalid workflow action" },
-        { status: 400 }
-      );
-    }
+    const bodyResult = await parseJsonBody(request, productWorkflowActionSchema, {
+      fallbackError: "Invalid workflow action",
+    });
+    if (!bodyResult.ok) return bodyResult.response;
 
-    const { action, notes } = parsed.data;
+    const { action, notes } = bodyResult.data;
     const perms = guard.auth.user.permissions;
 
     let updateData: Record<string, unknown> = { updatedById: guard.auth.user.id };
@@ -134,9 +132,13 @@ export async function POST(
       ipAddress: meta.ipAddress,
     });
 
+    revalidatePath("/");
+    revalidatePath("/products");
+    revalidatePath(`/products/${updated.slug}`);
+
     return NextResponse.json({ product: updated });
   } catch (error) {
-    console.error("Product workflow error:", error);
+    logger.error("product_workflow_exception", { error: error instanceof Error ? error.message : String(error) });
     return NextResponse.json({ error: "Unable to process product workflow action." }, { status: 500 });
   }
 }

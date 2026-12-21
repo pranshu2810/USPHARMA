@@ -15,7 +15,15 @@ import {
   productCreateUpdateSchema,
   readJsonWithLimit,
 } from "@/lib/validators";
-import { buildBreadcrumbJsonLd, buildWebsiteJsonLd } from "@/lib/seo";
+import {
+  absoluteUrl,
+  buildBreadcrumbJsonLd,
+  buildOrganizationJsonLd,
+  buildPageMetadata,
+  buildProductJsonLd,
+  buildWebsiteJsonLd,
+  clampDescription,
+} from "@/lib/seo";
 import {
   issueAuthToken,
   consumeAuthTokenByRawToken,
@@ -478,5 +486,37 @@ describe("USA Pharma Production Security, Auth & Governance Tests", () => {
     expect(webJsonLd["@type"]).toBe("WebSite");
     const crumbs = buildBreadcrumbJsonLd([{ name: "Home", path: "/" }]);
     expect(crumbs["@type"]).toBe("BreadcrumbList");
+    expect(crumbs.itemListElement[0]?.item).toBe(absoluteUrl("/"));
+
+    const orgJsonLd = buildOrganizationJsonLd();
+    expect(orgJsonLd["@type"]).toBe("Organization");
+    expect(orgJsonLd.department.length).toBeGreaterThan(0);
+
+    const productJsonLd = buildProductJsonLd({
+      name: "V41 MULTIVITAMIN TABLET",
+      slug: "v41-multivitamin-tablet",
+      category: "Medicine",
+      dosageForm: "Tablet",
+      productType: "Nutraceutical Product",
+      packSize: "1x10x10",
+      sku: "USA-V41-TAB",
+      shortSummary: "Verified multivitamin tablet formulation.",
+      description: null,
+      primaryImageUrl: "/images/products/v41-multivitamin-tablet.png",
+    });
+    expect(productJsonLd["@type"]).toBe("Product");
+    expect("offers" in productJsonLd).toBe(false);
+    expect("aggregateRating" in productJsonLd).toBe(false);
+
+    const clamped = clampDescription("word ".repeat(50), 158);
+    expect(clamped.length).toBeLessThanOrEqual(158);
+
+    const contactNoIndex = buildPageMetadata({
+      title: "Contact Us",
+      description: "Contact USA Pharma desk.",
+      path: "/contact",
+      noIndex: true,
+    });
+    expect(contactNoIndex.robots).toEqual({ index: false, follow: true });
   });
 });

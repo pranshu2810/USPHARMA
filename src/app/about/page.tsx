@@ -3,17 +3,22 @@ import React from "react";
 import Link from "next/link";
 import { Target, Compass, ArrowRight, ArrowUpRight, MapPin, Building2, Mail } from "lucide-react";
 import { getSiteContentSection } from "@/lib/site-content";
-import { buildBreadcrumbJsonLd, buildPageMetadata } from "@/lib/seo";
+import {
+  absoluteUrl,
+  buildBreadcrumbJsonLd,
+  buildOrganizationJsonLd,
+  buildPageMetadata,
+} from "@/lib/seo";
 import { PublicHeader } from "@/components/PublicHeader";
 import { PublicFooter } from "@/components/PublicFooter";
 import { HeroReveal, Reveal, StaggerGrid, StaggerItem } from "@/components/MotionPrimitives";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 300;
 
 export const metadata: Metadata = buildPageMetadata({
-  title: "About USA Pharma — Mission, Vision & Pharmaceutical Integrity",
+  title: "About Us — Mission, Vision & Quality Integrity",
   description:
-    "Learn about USA Pharma, our commitment to safe and verified medicinal preparations, operations in Dehradun, Uttarakhand, and Head Office in Bangalore.",
+    "Discover USA Pharma's pharmaceutical mission, quality principles, Dehradun operations hub on Sahastradhara Road, and Bangalore Head Office.",
   path: "/about",
 });
 
@@ -22,6 +27,14 @@ export default async function AboutPage() {
     getSiteContentSection("about.company"),
     getSiteContentSection("contact.offices"),
   ]);
+  const orgJsonLd = buildOrganizationJsonLd(offices);
+  const aboutPageJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "AboutPage",
+    name: "About USA Pharma",
+    url: absoluteUrl("/about"),
+    about: { "@id": `${absoluteUrl("/")}#organization` },
+  };
   const breadcrumbJsonLd = buildBreadcrumbJsonLd([
     { name: "Home", path: "/" },
     { name: "About Us", path: "/about" },
@@ -33,7 +46,9 @@ export default async function AboutPage() {
 
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify([aboutPageJsonLd, orgJsonLd, breadcrumbJsonLd]),
+        }}
       />
 
       <main id="main-content" className="flex-1">
@@ -82,6 +97,19 @@ export default async function AboutPage() {
                     </p>
                     <p className="mt-3 text-base leading-[1.7] text-slate-600">
                       {about.commitment}
+                    </p>
+                  </div>
+
+                  <div className="mt-8 border-t border-slate-200/80 pt-7">
+                    <p className="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-blue-700">
+                      03 / Distribution &amp; Inquiry Model
+                    </p>
+                    <p className="mt-3 text-sm leading-[1.75] text-slate-600">
+                      USA Pharma operates through authorized stockists, medical professionals, and
+                      healthcare distribution partners rather than direct consumer e-commerce
+                      checkout. Product specification sheets on this website present verified
+                      formulation compositions, dosage forms, and pack sizes so partners can review
+                      details before reaching our Dehradun or Bangalore enquiry desk.
                     </p>
                   </div>
                 </div>

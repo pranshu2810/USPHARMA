@@ -1,3 +1,4 @@
+import { NextResponse } from "next/server";
 import { z } from "zod";
 
 export const strongPasswordSchema = z
@@ -117,6 +118,36 @@ export async function readJsonWithLimit<T = unknown>(
   } catch {
     return { ok: false, status: 400, error: "Invalid JSON payload." };
   }
+}
+
+export async function parseJsonBody<T>(
+  request: Request,
+  schema: z.ZodType<T>,
+  options?: { maxBytes?: number; fallbackError?: string }
+): Promise<{ ok: true; data: T } | { ok: false; response: NextResponse }> {
+  const jsonBody = await readJsonWithLimit(request, options?.maxBytes ?? 65536);
+  if (!jsonBody.ok) {
+    return {
+      ok: false,
+      response: NextResponse.json({ error: jsonBody.error }, { status: jsonBody.status }),
+    };
+  }
+  const parsed = schema.safeParse(jsonBody.data);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        {
+          error:
+            parsed.error.issues[0]?.message ||
+            options?.fallbackError ||
+            "Invalid request payload",
+        },
+        { status: 400 }
+      ),
+    };
+  }
+  return { ok: true, data: parsed.data };
 }
 
 export const contactEnquirySchema = z.object({

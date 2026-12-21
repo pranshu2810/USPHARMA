@@ -3,7 +3,12 @@ import React from "react";
 import { Mail, MapPin, Building2, Clock } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getSiteContentSection } from "@/lib/site-content";
-import { buildBreadcrumbJsonLd, buildPageMetadata } from "@/lib/seo";
+import {
+  absoluteUrl,
+  buildBreadcrumbJsonLd,
+  buildOrganizationJsonLd,
+  buildPageMetadata,
+} from "@/lib/seo";
 import { PublicHeader } from "@/components/PublicHeader";
 import { PublicFooter } from "@/components/PublicFooter";
 import { EnquiryForm } from "@/components/EnquiryForm";
@@ -11,12 +16,21 @@ import { HeroReveal, Reveal } from "@/components/MotionPrimitives";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = buildPageMetadata({
-  title: "Contact USA Pharma — Dehradun & Bangalore Offices",
-  description:
-    "Contact USA Pharma (Sahastradhara Road, Dehradun - 248001, Uttarakhand and Head Office Bangalore) for product information, stockist partnerships, and business enquiries.",
-  path: "/contact",
-});
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<{ product?: string; subject?: string }>;
+}): Promise<Metadata> {
+  const sp = await searchParams;
+  const hasQuery = Boolean(sp.product || sp.subject);
+  return buildPageMetadata({
+    title: "Contact Us — Dehradun & Bangalore Offices",
+    description:
+      "Contact USA Pharma in Dehradun (Sahastradhara Road) or Head Office Bangalore for verified product details, distribution enquiries, and stockist support.",
+    path: "/contact",
+    noIndex: hasQuery,
+  });
+}
 
 export default async function ContactPage({
   searchParams,
@@ -28,10 +42,21 @@ export default async function ContactPage({
     getSiteContentSection("contact.offices"),
     prisma.product.findMany({
       where: { approvalStatus: "APPROVED", isPublished: true },
-      select: { id: true, name: true },
+      select: { id: true, slug: true, name: true },
       orderBy: { name: "asc" },
     }),
   ]);
+  const matchedProduct = sp.product
+    ? products.find((p) => p.slug === sp.product || p.id === sp.product)
+    : undefined;
+  const orgJsonLd = buildOrganizationJsonLd(offices);
+  const contactPageJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "ContactPage",
+    name: "Contact USA Pharma",
+    url: absoluteUrl("/contact"),
+    mainEntity: { "@id": `${absoluteUrl("/")}#organization` },
+  };
   const breadcrumbJsonLd = buildBreadcrumbJsonLd([
     { name: "Home", path: "/" },
     { name: "Contact", path: "/contact" },
@@ -43,7 +68,9 @@ export default async function ContactPage({
 
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify([contactPageJsonLd, orgJsonLd, breadcrumbJsonLd]),
+        }}
       />
 
       <main id="main-content" className="flex-1">
@@ -152,10 +179,32 @@ export default async function ContactPage({
                     Submit an Enquiry
                   </h2>
                   <EnquiryForm
-                    products={products}
-                    initialProductId={sp.product || ""}
-                    initialSubject={sp.subject || ""}
+                    products={products.map(({ id, name }) => ({ id, name }))}
+                    initialProductId={matchedProduct?.id || ""}
+                    initialSubject={
+                      sp.subject ||
+                      (matchedProduct ? `Product Enquiry: ${matchedProduct.name}` : "")
+                    }
                   />
+                </div>
+              </Reveal>
+
+              <Reveal delay={0.12}>
+                <div className="editorial-surface mt-6 rounded-2xl p-7 sm:p-8">
+                  <p className="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-emerald-700">
+                    Direct Distribution Desk
+                  </p>
+                  <h3 className="mt-2 text-lg font-semibold text-[#0A1628]">
+                    How Product &amp; Stockist Enquiries Are Handled
+                  </h3>
+                  <p className="mt-2 text-sm leading-[1.7] text-slate-600">
+                    USA Pharma supplies verified pharmaceutical and nutraceutical preparations
+                    through healthcare professionals, pharmacies, and authorized regional
+                    stockists. Once you submit this enquiry form, our team reviews your selected
+                    formulation and territory requirements from our Dehradun Operations Hub or
+                    Bangalore Head Office and responds directly via email or phone during business
+                    hours.
+                  </p>
                 </div>
               </Reveal>
             </div>

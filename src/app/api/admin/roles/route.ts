@@ -3,6 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { getRequestClientMeta, requireApiAuth } from "@/lib/auth";
 import { ALL_PERMISSIONS, parsePermissions } from "@/lib/permissions";
 import { logAudit } from "@/lib/audit";
+import { logger } from "@/lib/logger";
+import { readJsonWithLimit } from "@/lib/validators";
 
 export async function GET() {
   const guard = await requireApiAuth(["roles:manage", "audit:read"]);
@@ -34,8 +36,11 @@ export async function PATCH(request: Request) {
   if (!guard.ok) return guard.response;
 
   try {
-    const body = await request.json();
-    const { roleId, permissions } = body as { roleId?: string; permissions?: string[] };
+    const jsonBody = await readJsonWithLimit<{ roleId?: string; permissions?: string[] }>(request, 32768);
+    if (!jsonBody.ok) {
+      return NextResponse.json({ error: jsonBody.error }, { status: jsonBody.status });
+    }
+    const { roleId, permissions } = jsonBody.data;
     if (!roleId || !Array.isArray(permissions)) {
       return NextResponse.json({ error: "roleId and permissions array are required." }, { status: 400 });
     }
@@ -72,7 +77,7 @@ export async function PATCH(request: Request) {
 
     return NextResponse.json({ role: { ...updated, permissionsList: cleaned } });
   } catch (error) {
-    console.error("Update role permissions error:", error);
+    logger.error("update_role_permissions_exception", { error: error instanceof Error ? error.message : String(error) });
     return NextResponse.json({ error: "Unable to update role permissions." }, { status: 500 });
   }
 }

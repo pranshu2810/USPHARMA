@@ -4,29 +4,41 @@ import { getSiteUrl } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
 
+const FALLBACK_SITE_DATE = new Date("2026-12-20T00:00:00.000Z");
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = getSiteUrl();
 
-  const staticRoutes: MetadataRoute.Sitemap = [
-    { url: `${baseUrl}/`, lastModified: new Date(), changeFrequency: "weekly", priority: 1.0 },
-    { url: `${baseUrl}/about`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.8 },
-    { url: `${baseUrl}/products`, lastModified: new Date(), changeFrequency: "weekly", priority: 0.9 },
-    { url: `${baseUrl}/quality-assurance`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.7 },
-    { url: `${baseUrl}/contact`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.8 },
-    { url: `${baseUrl}/privacy-policy`, lastModified: new Date(), changeFrequency: "yearly", priority: 0.4 },
-  ];
+  const [publishedProducts, latestSiteContent] = await Promise.all([
+    prisma.product.findMany({
+      where: { approvalStatus: "APPROVED", isPublished: true },
+      select: { slug: true, updatedAt: true },
+      orderBy: { name: "asc" },
+    }),
+    prisma.siteContent.findFirst({
+      orderBy: { updatedAt: "desc" },
+      select: { updatedAt: true },
+    }),
+  ]);
 
-  const publishedProducts = await prisma.product.findMany({
-    where: { approvalStatus: "APPROVED", isPublished: true },
-    select: { slug: true, updatedAt: true },
-    orderBy: { name: "asc" },
-  });
+  const contentLastMod = latestSiteContent?.updatedAt ?? FALLBACK_SITE_DATE;
+  const latestProductMod = publishedProducts.reduce<Date>(
+    (latest, p) => (p.updatedAt > latest ? p.updatedAt : latest),
+    contentLastMod
+  );
+
+  const staticRoutes: MetadataRoute.Sitemap = [
+    { url: `${baseUrl}/`, lastModified: latestProductMod },
+    { url: `${baseUrl}/about`, lastModified: contentLastMod },
+    { url: `${baseUrl}/products`, lastModified: latestProductMod },
+    { url: `${baseUrl}/quality-assurance`, lastModified: contentLastMod },
+    { url: `${baseUrl}/contact`, lastModified: contentLastMod },
+    { url: `${baseUrl}/privacy-policy`, lastModified: FALLBACK_SITE_DATE },
+  ];
 
   const productRoutes: MetadataRoute.Sitemap = publishedProducts.map((p) => ({
     url: `${baseUrl}/products/${p.slug}`,
     lastModified: p.updatedAt,
-    changeFrequency: "weekly",
-    priority: 0.85,
   }));
 
   return [...staticRoutes, ...productRoutes];

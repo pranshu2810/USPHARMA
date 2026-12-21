@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getRequestClientMeta, requireApiAuth } from "@/lib/auth";
-import { doctorChemistSchema } from "@/lib/validators";
+import { doctorChemistSchema, parseJsonBody } from "@/lib/validators";
 import { logAudit } from "@/lib/audit";
+import { logger } from "@/lib/logger";
 
 export async function GET() {
   const guard = await requireApiAuth(["doctors:read", "visits:assign"]);
@@ -21,16 +22,11 @@ export async function POST(request: Request) {
   if (!guard.ok) return guard.response;
 
   try {
-    const body = await request.json();
-    const parsed = doctorChemistSchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json(
-        { error: parsed.error.issues[0]?.message || "Invalid doctor/chemist payload" },
-        { status: 400 }
-      );
-    }
-
-    const d = parsed.data;
+    const bodyResult = await parseJsonBody(request, doctorChemistSchema, {
+      fallbackError: "Invalid doctor/chemist payload",
+    });
+    if (!bodyResult.ok) return bodyResult.response;
+    const d = bodyResult.data;
     const created = await prisma.doctorChemist.create({
       data: {
         type: d.type,
@@ -62,7 +58,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ partner: created }, { status: 201 });
   } catch (error) {
-    console.error("Create doctor/chemist error:", error);
+    logger.error("create_doctor_chemist_exception", { error: error instanceof Error ? error.message : String(error) });
     return NextResponse.json({ error: "Unable to create record." }, { status: 500 });
   }
 }
@@ -125,7 +121,7 @@ export async function PATCH(request: Request) {
 
     return NextResponse.json({ partner: updated });
   } catch (error) {
-    console.error("Update doctor/chemist error:", error);
+    logger.error("update_doctor_chemist_exception", { error: error instanceof Error ? error.message : String(error) });
     return NextResponse.json({ error: "Unable to update record." }, { status: 500 });
   }
 }
@@ -162,7 +158,7 @@ export async function DELETE(request: Request) {
 
     return NextResponse.json({ deleted: true, id });
   } catch (error) {
-    console.error("Delete doctor/chemist error:", error);
+    logger.error("delete_doctor_chemist_exception", { error: error instanceof Error ? error.message : String(error) });
     return NextResponse.json({ error: "Unable to delete record." }, { status: 500 });
   }
 }

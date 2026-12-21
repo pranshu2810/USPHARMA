@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import React from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -14,9 +15,8 @@ import {
   Clock,
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { getSiteContentSection } from "@/lib/site-content";
-import { buildWebsiteJsonLd } from "@/lib/seo";
-import { getSiteUrl } from "@/lib/env";
+import { getSiteContentSection, runWithBuildDbFallback } from "@/lib/site-content";
+import { buildOrganizationJsonLd, buildPageMetadata, buildWebsiteJsonLd } from "@/lib/seo";
 import { PublicHeader } from "@/components/PublicHeader";
 import { PublicFooter } from "@/components/PublicFooter";
 import { HomeMolecularStage } from "@/components/HomeMolecularStage";
@@ -28,38 +28,33 @@ import {
   ParallaxFloat,
 } from "@/components/MotionPrimitives";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 300;
+
+export const metadata: Metadata = buildPageMetadata({
+  title: "USA Pharma | Verified Medicinal Preparations",
+  description:
+    "USA Pharma — Complementing Your Healing Touch. Verified pharmaceutical and nutraceutical preparations from Dehradun, Uttarakhand and Bangalore Head Office.",
+  path: "/",
+});
 
 export default async function HomePage() {
   const [hero, about, offices, products] = await Promise.all([
     getSiteContentSection("home.hero"),
     getSiteContentSection("about.company"),
     getSiteContentSection("contact.offices"),
-    prisma.product.findMany({
-      where: { approvalStatus: "APPROVED", isPublished: true },
-      include: { _count: { select: { ingredients: true } } },
-      orderBy: { name: "asc" },
-    }),
+    runWithBuildDbFallback(
+      () =>
+        prisma.product.findMany({
+          where: { approvalStatus: "APPROVED", isPublished: true },
+          include: { _count: { select: { ingredients: true } } },
+          orderBy: { name: "asc" },
+        }),
+      []
+    ),
   ]);
 
-  const siteUrl = getSiteUrl();
   const websiteJsonLd = buildWebsiteJsonLd();
-  const orgJsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Organization",
-    name: "USA Pharma",
-    url: siteUrl,
-    logo: `${siteUrl}/images/brand/usa-pharma-logo.png`,
-    email: offices.email,
-    address: {
-      "@type": "PostalAddress",
-      streetAddress: "Sahastradhara Road",
-      addressLocality: "Dehradun",
-      postalCode: "248001",
-      addressRegion: "Uttarakhand",
-      addressCountry: "IN",
-    },
-  };
+  const orgJsonLd = buildOrganizationJsonLd(offices);
 
   const pillarIcons = [ShieldCheck, Microscope, Layers, HeartHandshake];
   const formattedCount = String(products.length).padStart(2, "0");
@@ -247,7 +242,7 @@ export default async function HomePage() {
             </Reveal>
 
             <StaggerGrid className="mt-14 grid gap-x-8 gap-y-14 sm:grid-cols-2 lg:grid-cols-3">
-              {products.map((product) => (
+              {products.map((product, idx) => (
                 <StaggerItem key={product.id}>
                   <article className="group flex h-full flex-col">
                     <Link
@@ -257,9 +252,11 @@ export default async function HomePage() {
                       {product.primaryImageUrl ? (
                         <Image
                           src={product.primaryImageUrl}
-                          alt={`${product.name} — USA Pharma`}
+                          alt={`${product.name} — ${product.dosageForm} packaging by USA Pharma`}
                           width={380}
                           height={320}
+                          sizes="(max-width: 640px) 92vw, (max-width: 1024px) 45vw, 360px"
+                          loading={idx < 3 ? "eager" : "lazy"}
                           className="h-56 w-auto object-contain transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.06] sm:h-60"
                         />
                       ) : null}

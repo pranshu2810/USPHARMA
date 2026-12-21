@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getRequestClientMeta, requireApiAuth } from "@/lib/auth";
-import { productCreateUpdateSchema } from "@/lib/validators";
+import { parseJsonBody, productCreateUpdateSchema } from "@/lib/validators";
 import { logAudit, logProductAudit } from "@/lib/audit";
+import { logger } from "@/lib/logger";
 
 export async function GET() {
   const guard = await requireApiAuth(["products:read"]);
@@ -30,16 +31,12 @@ export async function POST(request: Request) {
   if (!guard.ok) return guard.response;
 
   try {
-    const body = await request.json();
-    const parsed = productCreateUpdateSchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json(
-        { error: parsed.error.issues[0]?.message || "Invalid product payload" },
-        { status: 400 }
-      );
-    }
-
-    const d = parsed.data;
+    const bodyResult = await parseJsonBody(request, productCreateUpdateSchema, {
+      maxBytes: 131072,
+      fallbackError: "Invalid product payload",
+    });
+    if (!bodyResult.ok) return bodyResult.response;
+    const d = bodyResult.data;
     const existingSlug = await prisma.product.findUnique({ where: { slug: d.slug } });
     if (existingSlug) {
       return NextResponse.json({ error: `A product with slug "${d.slug}" already exists.` }, { status: 409 });
@@ -135,7 +132,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ product: created }, { status: 201 });
   } catch (error) {
-    console.error("Create product error:", error);
+    logger.error("create_product_exception", { error: error instanceof Error ? error.message : String(error) });
     return NextResponse.json({ error: "Unable to create product." }, { status: 500 });
   }
 }

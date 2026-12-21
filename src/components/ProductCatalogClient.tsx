@@ -3,10 +3,10 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { Search, SlidersHorizontal, ArrowUpRight, Pill, PackageCheck } from "lucide-react";
 
-export interface CatalogProductItem {
+interface CatalogProductItem {
   id: string;
   slug: string;
   name: string;
@@ -160,7 +160,7 @@ export function ProductCatalogClient({ products }: { products: CatalogProductIte
       ) : (
         <div className="grid gap-x-8 gap-y-14 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((product, idx) => (
-            <motion.article
+            <m.article
               key={product.id}
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
@@ -174,9 +174,11 @@ export function ProductCatalogClient({ products }: { products: CatalogProductIte
                 {product.primaryImageUrl ? (
                   <Image
                     src={product.primaryImageUrl}
-                    alt={`${product.name} packaging`}
+                    alt={`${product.name} — ${product.dosageForm} packaging`}
                     width={380}
                     height={320}
+                    sizes="(max-width: 640px) 92vw, (max-width: 1024px) 45vw, 360px"
+                    loading={idx < 3 ? "eager" : "lazy"}
                     className="h-56 w-auto object-contain transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.06] sm:h-60"
                   />
                 ) : (
@@ -233,7 +235,7 @@ export function ProductCatalogClient({ products }: { products: CatalogProductIte
                   </div>
                 </div>
               </div>
-            </motion.article>
+            </m.article>
           ))}
         </div>
       )}

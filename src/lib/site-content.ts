@@ -39,7 +39,7 @@ export const DEFAULT_SITE_CONTENT = {
     tagline: "Complementing Your Healing Touch",
     headline: "Innovative Medicinal Preparations for a Healthier Tomorrow",
     subheadline:
-      "Where cutting-edge science meets uncompromised quality. Dedicated to reliable, safe, and effective pharmaceutical and nutraceutical formulations.",
+      "Where validated formulation science meets uncompromised quality. Dedicated to reliable, safe, and effective pharmaceutical and nutraceutical preparations.",
     ctaPrimaryText: "Explore Our Products",
     ctaSecondaryText: "Business Enquiry",
   } satisfies HomeHeroContent,
@@ -69,7 +69,7 @@ export const DEFAULT_SITE_CONTENT = {
       },
       {
         title: "People-Centered",
-        description: "We put patients and healthcare providers at the heart of everything we do.",
+        description: "Patients and healthcare providers remain central to everything we formulate and supply.",
       },
     ],
   } satisfies AboutCompanyContent,
@@ -114,5 +114,19 @@ export async function getSiteContentSection<K extends keyof typeof DEFAULT_SITE_
     return { ...DEFAULT_SITE_CONTENT[key], ...JSON.parse(record.content) };
   } catch {
     return DEFAULT_SITE_CONTENT[key];
+  }
+}
+
+export async function runWithBuildDbFallback<T>(
+  query: () => Promise<T>,
+  fallback: T
+): Promise<T> {
+  try {
+    return await query();
+  } catch (err) {
+    if (process.env.VERCEL && process.env.NODE_ENV === "production") {
+      throw err;
+    }
+    return fallback;
   }
 }

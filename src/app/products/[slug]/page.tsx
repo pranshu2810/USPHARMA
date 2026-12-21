@@ -3,16 +3,47 @@ import React from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ShieldCheck, MessageSquarePlus, PackageCheck } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, ShieldCheck, MessageSquarePlus, PackageCheck } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getSiteContentSection } from "@/lib/site-content";
-import { buildBreadcrumbJsonLd } from "@/lib/seo";
-import { getSiteUrl } from "@/lib/env";
+import {
+  buildBreadcrumbJsonLd,
+  buildOrganizationJsonLd,
+  buildPageMetadata,
+  buildProductJsonLd,
+} from "@/lib/seo";
 import { PublicHeader } from "@/components/PublicHeader";
 import { PublicFooter } from "@/components/PublicFooter";
 import { HeroReveal, Reveal } from "@/components/MotionPrimitives";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 300;
+
+function buildProductSeoTitle(name: string, dosageForm: string): string {
+  const withSuffix = `${name} — ${dosageForm} Details`;
+  if (withSuffix.length <= 47) return withSuffix;
+  return name.length <= 47 ? name : `${name.slice(0, 44).trimEnd()}...`;
+}
+
+function buildProductSeoDescription(product: {
+  name: string;
+  dosageForm: string;
+  category: string;
+  packSize: string | null;
+  shortSummary: string | null;
+  ingredientsCount: number;
+}): string {
+  const base = product.shortSummary?.trim() || `${product.name} (${product.dosageForm}) in ${product.category} by USA Pharma.`;
+  if (base.length >= 125) return base;
+  const specParts = [
+    product.dosageForm,
+    product.packSize ? `Pack: ${product.packSize}` : null,
+    product.ingredientsCount > 0 ? `${product.ingredientsCount} verified ingredients` : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
+  const extra = specParts ? ` ${specParts}. View composition and business enquiry details.` : " View verified composition and enquiry details from USA Pharma.";
+  return `${base.replace(/\.+$/, "")}.${extra}`;
+}
 
 export async function generateMetadata({
   params,
@@ -22,31 +53,28 @@ export async function generateMetadata({
   const { slug } = await params;
   const product = await prisma.product.findFirst({
     where: { slug, approvalStatus: "APPROVED", isPublished: true },
+    include: { _count: { select: { ingredients: true } } },
   });
   if (!product) {
-    return { title: "Product Not Found" };
+    return { title: "Product Not Found", robots: { index: false, follow: false } };
   }
 
-  return {
-    title: `${product.name} — Composition & Pack Details`,
-    description:
-      product.shortSummary ||
-      `${product.name} (${product.dosageForm}) by USA Pharma. View verified composition and pack specifications.`,
-    alternates: { canonical: `/products/${product.slug}` },
-    openGraph: {
-      title: `${product.name} | USA Pharma`,
-      description: product.shortSummary || `${product.name} by USA Pharma`,
-      images: product.primaryImageUrl
-        ? [{ url: product.primaryImageUrl, alt: product.name }]
-        : undefined,
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: `${product.name} | USA Pharma`,
-      description: product.shortSummary || `${product.name} by USA Pharma`,
-      images: product.primaryImageUrl ? [product.primaryImageUrl] : undefined,
-    },
-  };
+  const title = buildProductSeoTitle(product.name, product.dosageForm);
+  const description = buildProductSeoDescription({
+    name: product.name,
+    dosageForm: product.dosageForm,
+    category: product.category,
+    packSize: product.packSize,
+    shortSummary: product.shortSummary,
+    ingredientsCount: product._count.ingredients,
+  });
+
+  return buildPageMetadata({
+    title,
+    description,
+    path: `/products/${product.slug}`,
+    image: product.primaryImageUrl || undefined,
+  });
 }
 
 export default async function ProductDetailPage({
@@ -55,7 +83,7 @@ export default async function ProductDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const [offices, product] = await Promise.all([
+  const [offices, product, candidateRelated] = await Promise.all([
     getSiteContentSection("contact.offices"),
     prisma.product.findFirst({
       where: { slug, approvalStatus: "APPROVED", isPublished: true },
@@ -64,11 +92,41 @@ export default async function ProductDetailPage({
         images: { orderBy: { sortOrder: "asc" } },
       },
     }),
+    prisma.product.findMany({
+      where: { approvalStatus: "APPROVED", isPublished: true, slug: { not: slug } },
+      select: {
+        id: true,
+        slug: true,
+        name: true,
+        dosageForm: true,
+        category: true,
+        packSize: true,
+        primaryImageUrl: true,
+      },
+      orderBy: { name: "asc" },
+      take: 12,
+    }),
   ]);
 
   if (!product) {
     notFound();
   }
+
+  const relatedProducts = [...candidateRelated]
+    .sort((a, b) => {
+      const scoreA =
+        (a.dosageForm === product.dosageForm ? 2 : 0) +
+        (a.category === product.category ? 1 : 0);
+      const scoreB =
+        (b.dosageForm === product.dosageForm ? 2 : 0) +
+        (b.category === product.category ? 1 : 0);
+      return scoreB - scoreA;
+    })
+    .slice(0, 3);
+
+  const secondaryImages = product.images.filter(
+    (img) => img.url && img.url !== product.primaryImageUrl
+  );
 
   const groupedIngredients = product.ingredients.reduce<
     Record<string, typeof product.ingredients>
@@ -79,28 +137,13 @@ export default async function ProductDetailPage({
     return acc;
   }, {});
 
-  const siteUrl = getSiteUrl();
+  const orgJsonLd = buildOrganizationJsonLd(offices);
   const breadcrumbJsonLd = buildBreadcrumbJsonLd([
     { name: "Home", path: "/" },
     { name: "Products", path: "/products" },
     { name: product.name, path: `/products/${product.slug}` },
   ]);
-  const productJsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Product",
-    name: product.name,
-    category: product.category,
-    brand: { "@type": "Brand", name: "USA Pharma" },
-    ...(product.sku ? { sku: product.sku } : {}),
-    ...(product.shortSummary ? { description: product.shortSummary } : {}),
-    ...(product.primaryImageUrl
-      ? {
-          image: product.primaryImageUrl.startsWith("http")
-            ? product.primaryImageUrl
-            : `${siteUrl}${product.primaryImageUrl}`,
-        }
-      : {}),
-  };
+  const productJsonLd = buildProductJsonLd(product);
 
   const optionalClinicalSections = [
     { label: "Description", value: product.description },
@@ -119,7 +162,9 @@ export default async function ProductDetailPage({
 
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify([productJsonLd, breadcrumbJsonLd]) }}
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify([productJsonLd, orgJsonLd, breadcrumbJsonLd]),
+        }}
       />
 
       <main id="main-content" className="flex-1 py-12 sm:py-16">
@@ -144,20 +189,41 @@ export default async function ProductDetailPage({
               <HeroReveal delay={0.04} y={14}>
                 <div className="flex aspect-square items-center justify-center rounded-2xl border border-slate-200/80 bg-[#F4F7FA] p-10">
                   {product.primaryImageUrl ? (
-                    <Image
-                      src={product.primaryImageUrl}
-                      alt={`${product.name} — USA Pharma`}
-                      width={560}
-                      height={560}
-                      priority
-                      className="max-h-full w-auto object-contain"
-                    />
-                  ) : (
-                    <PackageCheck className="h-24 w-24 text-slate-300" />
-                  )}
-                </div>
-              </HeroReveal>
-            </div>
+                      <Image
+                        src={product.primaryImageUrl}
+                        alt={`${product.name} — ${product.dosageForm} packaging by USA Pharma`}
+                        width={560}
+                        height={560}
+                        sizes="(max-width: 1024px) 92vw, 480px"
+                        priority
+                        className="max-h-full w-auto object-contain"
+                      />
+                    ) : (
+                      <PackageCheck className="h-24 w-24 text-slate-300" />
+                    )}
+                  </div>
+                </HeroReveal>
+
+                {secondaryImages.length > 0 && (
+                  <div className="mt-4 grid grid-cols-3 gap-3">
+                    {secondaryImages.map((img) => (
+                      <div
+                        key={img.id}
+                        className="flex aspect-square items-center justify-center rounded-xl border border-slate-200/80 bg-[#F4F7FA] p-2.5"
+                      >
+                        <Image
+                          src={img.url}
+                          alt={img.altText || `${product.name} packaging detail`}
+                          width={160}
+                          height={160}
+                          sizes="160px"
+                          className="max-h-full w-auto object-contain"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
 
             {/* Editorial Product Specification Column */}
             <div className="flex flex-col lg:col-span-7">
@@ -234,14 +300,18 @@ export default async function ProductDetailPage({
                     <strong className="font-semibold text-[#0A1628]">
                       Verified Product Specification:
                     </strong>{" "}
-                    Details displayed reflect confirmed USA Pharma product records. Consult a
-                    qualified healthcare professional before use.
+                    Details displayed reflect confirmed USA Pharma product records under our{" "}
+                    <Link href="/quality-assurance" className="font-medium text-blue-700 hover:underline">
+                      quality assurance standards
+                    </Link>
+                    . Consult a qualified healthcare professional before use.
                   </p>
                 </div>
 
                 <div className="mt-8 flex flex-wrap gap-3">
                   <Link
-                    href={`/contact?product=${encodeURIComponent(product.id)}&subject=${encodeURIComponent(`Product Enquiry: ${product.name}`)}`}
+                    href={`/contact?product=${encodeURIComponent(product.slug)}&subject=${encodeURIComponent(`Product Enquiry: ${product.name}`)}`}
+                    rel="nofollow"
                     className="inline-flex items-center gap-2.5 rounded-full bg-[#0A1628] px-7 py-3.5 text-sm font-medium tracking-wide text-white transition hover:bg-[#142B4F]"
                   >
                     <MessageSquarePlus className="h-4 w-4" />
@@ -316,6 +386,91 @@ export default async function ProductDetailPage({
                     </p>
                   </div>
                 ))}
+              </section>
+            </Reveal>
+          )}
+          {/* Factual Formulation & Business Ordering Overview */}
+          <Reveal delay={0.1}>
+            <section className="editorial-surface mt-10 rounded-2xl p-6 sm:p-10">
+              <p className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-emerald-700">
+                Formulation &amp; Distribution Information
+              </p>
+              <h2 className="mt-2 text-2xl font-semibold tracking-tight text-[#0A1628]">
+                Enquiry &amp; Supply Overview
+              </h2>
+              <p className="mt-3 text-sm leading-[1.75] text-slate-600">
+                <strong>{product.name}</strong> is supplied by USA Pharma as a{" "}
+                <strong>{product.dosageForm}</strong> preparation under the{" "}
+                <strong>{product.category}</strong> range
+                {product.packSize ? ` in a ${product.packSize} pack presentation` : ""}
+                {product.ingredients.length > 0
+                  ? `, with ${product.ingredients.length} listed composition components documented above`
+                  : ""}
+                . In line with our direct healthcare distribution model, USA Pharma does not sell
+                formulations via automated consumer checkout. Stockists, pharmacies, clinics, and
+                medical representatives can submit a direct enquiry for product availability,
+                batch details, and trade distribution through our{" "}
+                <Link href="/contact" className="font-medium text-blue-700 hover:underline">
+                  Dehradun and Bangalore enquiry desk
+                </Link>
+                .
+              </p>
+            </section>
+          </Reveal>
+
+          {/* Related Formulations Cross-Linking */}
+          {relatedProducts.length > 0 && (
+            <Reveal delay={0.12}>
+              <section className="mt-12 border-t border-slate-200/80 pt-10">
+                <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+                  <div>
+                    <p className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-blue-700">
+                      Continue Exploring
+                    </p>
+                    <h2 className="mt-1.5 text-2xl font-semibold tracking-tight text-[#0A1628]">
+                      Related USA Pharma Formulations
+                    </h2>
+                  </div>
+                  <Link
+                    href="/products"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#0A1628] hover:text-blue-700"
+                  >
+                    View Full Catalogue
+                    <ArrowUpRight className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
+
+                <div className="mt-7 grid gap-6 sm:grid-cols-3">
+                  {relatedProducts.map((rel) => (
+                    <Link
+                      key={rel.id}
+                      href={`/products/${rel.slug}`}
+                      className="editorial-surface group flex flex-col rounded-2xl p-5 transition hover:border-slate-300"
+                    >
+                      <div className="flex aspect-[4/3] items-center justify-center rounded-xl bg-[#F4F7FA] p-4">
+                        {rel.primaryImageUrl ? (
+                          <Image
+                            src={rel.primaryImageUrl}
+                            alt={`${rel.name} — ${rel.dosageForm} packaging`}
+                            width={240}
+                            height={180}
+                            sizes="(max-width: 640px) 85vw, 240px"
+                            className="max-h-36 w-auto object-contain transition-transform duration-300 group-hover:scale-105"
+                          />
+                        ) : (
+                          <PackageCheck className="h-10 w-10 text-slate-300" />
+                        )}
+                      </div>
+                      <span className="mt-4 font-mono text-[10px] uppercase tracking-[0.14em] text-blue-700">
+                        {rel.dosageForm}
+                        {rel.packSize ? ` · ${rel.packSize}` : ""}
+                      </span>
+                      <h3 className="mt-1 text-base font-semibold text-[#0A1628] group-hover:text-blue-700">
+                        {rel.name}
+                      </h3>
+                    </Link>
+                  ))}
+                </div>
               </section>
             </Reveal>
           )}

@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getRequestClientMeta, requireApiAuth } from "@/lib/auth";
 import { logAudit } from "@/lib/audit";
+import { logger } from "@/lib/logger";
+import { readJsonWithLimit } from "@/lib/validators";
 
 export async function GET() {
   const guard = await requireApiAuth(["content:read"]);
@@ -20,12 +23,15 @@ export async function PUT(request: Request) {
   if (!guard.ok) return guard.response;
 
   try {
-    const body = await request.json();
-    const { key, title, content } = body as {
+    const jsonBody = await readJsonWithLimit<{
       key?: string;
       title?: string;
       content?: Record<string, unknown>;
-    };
+    }>(request, 65536);
+    if (!jsonBody.ok) {
+      return NextResponse.json({ error: jsonBody.error }, { status: jsonBody.status });
+    }
+    const { key, title, content } = jsonBody.data;
 
     if (!key || !title || !content || typeof content !== "object") {
       return NextResponse.json({ error: "key, title, and JSON content object are required." }, { status: 400 });
@@ -56,9 +62,14 @@ export async function PUT(request: Request) {
       ipAddress: meta.ipAddress,
     });
 
+    revalidatePath("/");
+    revalidatePath("/about");
+    revalidatePath("/quality-assurance");
+    revalidatePath("/contact");
+
     return NextResponse.json({ section: updated });
   } catch (error) {
-    console.error("Update CMS content error:", error);
+    logger.error("update_cms_content_exception", { error: error instanceof Error ? error.message : String(error) });
     return NextResponse.json({ error: "Unable to update website content." }, { status: 500 });
   }
 }

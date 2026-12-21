@@ -3,7 +3,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Mail, MapPin, Building2 } from "lucide-react";
 
-export interface PublicFooterOffices {
+interface PublicFooterOffices {
   email?: string;
   operationsAddress?: string;
   headOffice?: string;
@@ -23,7 +23,7 @@ export function PublicFooter({ offices }: { offices?: PublicFooterOffices }) {
           <div className="space-y-5 lg:col-span-4">
             <div className="inline-block rounded-xl bg-white px-4 py-2.5 shadow-sm">
               <Image
-                src="/images/brand/usa-pharma-footer.png"
+                src="/images/brand/usa-pharma-logo.png"
                 alt="USA Pharma — Unique System Association"
                 width={170}
                 height={88}
@@ -91,13 +91,13 @@ export function PublicFooter({ offices }: { offices?: PublicFooterOffices }) {
                 </Link>
               </li>
               <li>
-                <Link href="/login" className="transition-colors hover:text-white">
+                <Link href="/login" rel="nofollow" className="transition-colors hover:text-white">
                   Employee / Admin Portal
                 </Link>
               </li>
               <li>
-                <Link href="/sitemap.xml" className="transition-colors hover:text-white">
-                  XML Sitemap
+                <Link href="/quality-assurance" className="transition-colors hover:text-white">
+                  Quality &amp; Verification
                 </Link>
               </li>
               <li>

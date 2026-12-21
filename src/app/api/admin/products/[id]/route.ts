@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getRequestClientMeta, requireApiAuth } from "@/lib/auth";
-import { productCreateUpdateSchema } from "@/lib/validators";
+import { parseJsonBody, productCreateUpdateSchema } from "@/lib/validators";
 import { logAudit, logProductAudit } from "@/lib/audit";
+import { logger } from "@/lib/logger";
 
 export async function GET(
   _request: Request,
@@ -48,16 +50,12 @@ export async function PATCH(
   }
 
   try {
-    const body = await request.json();
-    const parsed = productCreateUpdateSchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json(
-        { error: parsed.error.issues[0]?.message || "Invalid product update payload" },
-        { status: 400 }
-      );
-    }
-
-    const d = parsed.data;
+    const bodyResult = await parseJsonBody(request, productCreateUpdateSchema, {
+      maxBytes: 131072,
+      fallbackError: "Invalid product update payload",
+    });
+    if (!bodyResult.ok) return bodyResult.response;
+    const d = bodyResult.data;
     if (d.slug !== existing.slug) {
       const slugTaken = await prisma.product.findUnique({ where: { slug: d.slug } });
       if (slugTaken) {
@@ -175,9 +173,16 @@ export async function PATCH(
       ipAddress: meta.ipAddress,
     });
 
+    revalidatePath("/");
+    revalidatePath("/products");
+    revalidatePath(`/products/${updated.slug}`);
+    if (existing.slug !== updated.slug) {
+      revalidatePath(`/products/${existing.slug}`);
+    }
+
     return NextResponse.json({ product: updated });
   } catch (error) {
-    console.error("Update product error:", error);
+    logger.error("update_product_exception", { error: error instanceof Error ? error.message : String(error) });
     return NextResponse.json({ error: "Unable to update product." }, { status: 500 });
   }
 }
@@ -210,6 +215,9 @@ export async function DELETE(
       summary: `Permanently deleted product "${existing.name}" (${existing.slug})`,
       ipAddress: meta.ipAddress,
     });
+    revalidatePath("/");
+    revalidatePath("/products");
+    revalidatePath(`/products/${existing.slug}`);
     return NextResponse.json({ deleted: true, id });
   }
 
@@ -239,6 +247,10 @@ export async function DELETE(
     summary: `Archived product "${existing.name}"`,
     ipAddress: meta.ipAddress,
   });
+
+  revalidatePath("/");
+  revalidatePath("/products");
+  revalidatePath(`/products/${existing.slug}`);
 
   return NextResponse.json({ product: archived });
 }

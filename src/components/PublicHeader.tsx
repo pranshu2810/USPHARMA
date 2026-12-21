@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
 import { Menu, X, ArrowUpRight, LockKeyhole } from "lucide-react";
 
 const NAV_ITEMS = [
@@ -15,7 +15,7 @@ const NAV_ITEMS = [
   { href: "/contact", label: "Contact" },
 ];
 
-export interface PublicOfficesProps {
+interface PublicOfficesProps {
   email?: string;
   operationsAddress?: string;
   headOffice?: string;
@@ -56,7 +56,11 @@ export function PublicHeader({ offices }: { offices?: PublicOfficesProps }) {
 
       {/* Main editorial navigation */}
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-6 px-5 py-3.5 sm:px-8 lg:px-10">
-        <Link href="/" className="flex shrink-0 items-center focus:outline-none">
+        <Link
+          href="/"
+          aria-label="USA Pharma Home"
+          className="flex shrink-0 items-center focus:outline-none"
+        >
           <Image
             src="/images/brand/usa-pharma-logo.png"
             alt="USA Pharma — Unique System Association"
@@ -81,7 +85,7 @@ export function PublicHeader({ offices }: { offices?: PublicOfficesProps }) {
               >
                 {item.label}
                 {active && (
-                  <motion.span
+                  <m.span
                     layoutId="usa-pharma-nav-underline"
                     transition={{ type: "spring", stiffness: 380, damping: 32 }}
                     className="absolute inset-x-0 -bottom-[1px] h-[2px] rounded-full bg-[#0A1628]"
@@ -95,6 +99,7 @@ export function PublicHeader({ offices }: { offices?: PublicOfficesProps }) {
         <div className="hidden items-center gap-4 lg:flex">
           <Link
             href="/login"
+            rel="nofollow"
             className="inline-flex items-center gap-1.5 px-2 py-1.5 text-xs font-semibold tracking-wide text-slate-600 transition-colors hover:text-[#0A1628]"
           >
             <LockKeyhole className="h-3.5 w-3.5 text-slate-400" />
@@ -122,7 +127,7 @@ export function PublicHeader({ offices }: { offices?: PublicOfficesProps }) {
 
       <AnimatePresence>
         {mobileOpen && (
-          <motion.div
+          <m.div
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
@@ -151,6 +156,7 @@ export function PublicHeader({ offices }: { offices?: PublicOfficesProps }) {
               <div className="mt-4 flex flex-col gap-2.5 border-t border-slate-100 pt-4">
                 <Link
                   href="/login"
+                  rel="nofollow"
                   onClick={() => setMobileOpen(false)}
                   className="rounded-full border border-slate-200 px-4 py-2.5 text-center text-sm font-medium text-slate-700"
                 >
@@ -165,7 +171,7 @@ export function PublicHeader({ offices }: { offices?: PublicOfficesProps }) {
                 </Link>
               </div>
             </nav>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
     </header>

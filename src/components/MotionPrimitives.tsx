@@ -2,7 +2,8 @@
 
 import React, { useRef } from "react";
 import {
-  motion,
+  m,
+  LazyMotion,
   MotionConfig,
   useScroll,
   useTransform,
@@ -10,9 +11,14 @@ import {
 } from "framer-motion";
 
 const EDITORIAL_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
+const loadDomFeatures = () => import("framer-motion").then((mod) => mod.domLayout);
 
 export function MotionProvider({ children }: { children: React.ReactNode }) {
-  return <MotionConfig reducedMotion="user">{children}</MotionConfig>;
+  return (
+    <LazyMotion features={loadDomFeatures} strict>
+      <MotionConfig reducedMotion="user">{children}</MotionConfig>
+    </LazyMotion>
+  );
 }
 
 interface RevealProps {
@@ -30,7 +36,7 @@ export function Reveal({ children, className = "", delay = 0, y = 18 }: RevealPr
   }
 
   return (
-    <motion.div
+    <m.div
       initial={{ opacity: 0, y }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.12 }}
@@ -38,7 +44,7 @@ export function Reveal({ children, className = "", delay = 0, y = 18 }: RevealPr
       className={className}
     >
       {children}
-    </motion.div>
+    </m.div>
   );
 }
 
@@ -55,14 +61,14 @@ export function HeroReveal({
   }
 
   return (
-    <motion.div
+    <m.div
       initial={{ opacity: 0, y }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.72, delay, ease: EDITORIAL_EASE }}
       className={className}
     >
       {children}
-    </motion.div>
+    </m.div>
   );
 }
 
@@ -80,7 +86,7 @@ export function StaggerGrid({
   }
 
   return (
-    <motion.div
+    <m.div
       initial="hidden"
       whileInView="visible"
       viewport={{ once: true, amount: 0.08 }}
@@ -95,7 +101,7 @@ export function StaggerGrid({
       className={className}
     >
       {children}
-    </motion.div>
+    </m.div>
   );
 }
 
@@ -113,7 +119,7 @@ export function StaggerItem({
   }
 
   return (
-    <motion.div
+    <m.div
       variants={{
         hidden: { opacity: 0, y: 18 },
         visible: {
@@ -125,7 +131,7 @@ export function StaggerItem({
       className={className}
     >
       {children}
-    </motion.div>
+    </m.div>
   );
 }
 
@@ -151,9 +157,9 @@ export function ParallaxFloat({
       {prefersReduced ? (
         children
       ) : (
-        <motion.div style={{ y }} className="will-change-transform">
+        <m.div style={{ y }} className="will-change-transform">
           {children}
-        </motion.div>
+        </m.div>
       )}
     </div>
   );

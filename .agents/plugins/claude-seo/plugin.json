@@ -1,0 +1,16 @@
+{
+  "name": "claude-seo",
+  "displayName": "Claude SEO",
+  "version": "3.0.0",
+  "description": "Comprehensive SEO analysis toolkit adapted for Google Antigravity (25 SEO skills, 17 specialist agent prompts, Antigravity rules, and Python execution scripts).",
+  "author": {
+    "name": "AgriciDaniel",
+    "url": "https://github.com/AgriciDaniel"
+  },
+  "homepage": "https://claude-seo.md",
+  "repository": "https://github.com/AgriciDaniel/claude-seo",
+  "license": "MIT",
+  "skills": [
+    "./skills"
+  ]
+}

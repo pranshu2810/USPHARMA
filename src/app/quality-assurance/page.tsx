@@ -3,22 +3,38 @@ import React from "react";
 import Link from "next/link";
 import { ShieldCheck, FileCheck2, LockKeyhole, ClipboardCheck, ArrowRight } from "lucide-react";
 import { getSiteContentSection } from "@/lib/site-content";
-import { buildBreadcrumbJsonLd, buildPageMetadata } from "@/lib/seo";
+import {
+  absoluteUrl,
+  buildBreadcrumbJsonLd,
+  buildOrganizationJsonLd,
+  buildPageMetadata,
+} from "@/lib/seo";
 import { PublicHeader } from "@/components/PublicHeader";
 import { PublicFooter } from "@/components/PublicFooter";
 import { HeroReveal, Reveal, StaggerGrid, StaggerItem } from "@/components/MotionPrimitives";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 300;
 
 export const metadata: Metadata = buildPageMetadata({
-  title: "Quality Assurance — USA Pharma",
+  title: "Quality Assurance & Governance Standards",
   description:
-    "USA Pharma's commitment to pharmaceutical quality, transparent composition information, and reliable healthcare distribution.",
+    "Explore USA Pharma's verified composition transparency, administrative sign-off workflow, responsible healthcare copy, and distribution storage standards.",
   path: "/quality-assurance",
 });
 
 export default async function QualityAssurancePage() {
-  const offices = await getSiteContentSection("contact.offices");
+  const [offices, qaContent] = await Promise.all([
+    getSiteContentSection("contact.offices"),
+    getSiteContentSection("quality.assurance"),
+  ]);
+  const orgJsonLd = buildOrganizationJsonLd(offices);
+  const webPageJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    name: "Quality Assurance — USA Pharma",
+    url: absoluteUrl("/quality-assurance"),
+    publisher: { "@id": `${absoluteUrl("/")}#organization` },
+  };
   const breadcrumbJsonLd = buildBreadcrumbJsonLd([
     { name: "Home", path: "/" },
     { name: "Quality Assurance", path: "/quality-assurance" },
@@ -60,7 +76,9 @@ export default async function QualityAssurancePage() {
 
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify([webPageJsonLd, orgJsonLd, breadcrumbJsonLd]),
+        }}
       />
 
       <main id="main-content" className="flex-1">
@@ -117,6 +135,28 @@ export default async function QualityAssurancePage() {
                 );
               })}
             </StaggerGrid>
+
+            <Reveal delay={0.08}>
+              <div className="editorial-surface mt-12 rounded-2xl p-8 sm:p-10">
+                <p className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-blue-700">
+                  Publication Governance
+                </p>
+                <h2 className="mt-2.5 text-2xl font-semibold tracking-tight text-[#0A1628]">
+                  {qaContent.headline}
+                </h2>
+                <p className="mt-3 max-w-3xl text-sm leading-[1.75] text-slate-600 sm:text-base">
+                  {qaContent.summary}
+                </p>
+                <div className="mt-8 grid gap-6 border-t border-slate-100 pt-7 md:grid-cols-2">
+                  {qaContent.principles.map((item, idx) => (
+                    <div key={idx}>
+                      <h3 className="text-base font-semibold text-[#0A1628]">{item.title}</h3>
+                      <p className="mt-1.5 text-sm leading-[1.7] text-slate-600">{item.detail}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </Reveal>
 
             <Reveal delay={0.12}>
               <div className="editorial-navy mt-14 flex flex-col items-start justify-between gap-8 rounded-2xl p-8 text-white sm:p-12 lg:flex-row lg:items-center">

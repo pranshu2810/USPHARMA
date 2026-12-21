@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getRequestClientMeta, requireApiAuth } from "@/lib/auth";
-import { territorySchema } from "@/lib/validators";
+import { parseJsonBody, territorySchema } from "@/lib/validators";
 import { logAudit } from "@/lib/audit";
+import { logger } from "@/lib/logger";
 
 export async function GET() {
   const guard = await requireApiAuth(["territories:read", "employees:read", "doctors:read", "visits:assign"]);
@@ -22,16 +23,11 @@ export async function POST(request: Request) {
   if (!guard.ok) return guard.response;
 
   try {
-    const body = await request.json();
-    const parsed = territorySchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json(
-        { error: parsed.error.issues[0]?.message || "Invalid territory data" },
-        { status: 400 }
-      );
-    }
-
-    const d = parsed.data;
+    const bodyResult = await parseJsonBody(request, territorySchema, {
+      fallbackError: "Invalid territory data",
+    });
+    if (!bodyResult.ok) return bodyResult.response;
+    const d = bodyResult.data;
     const exists = await prisma.territory.findUnique({ where: { code: d.code.toUpperCase() } });
     if (exists) {
       return NextResponse.json({ error: "Territory code already exists." }, { status: 409 });
@@ -61,7 +57,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ territory: created }, { status: 201 });
   } catch (error) {
-    console.error("Territory error:", error);
+    logger.error("create_territory_exception", { error: error instanceof Error ? error.message : String(error) });
     return NextResponse.json({ error: "Unable to create territory." }, { status: 500 });
   }
 }
@@ -112,7 +108,7 @@ export async function PATCH(request: Request) {
 
     return NextResponse.json({ territory: updated });
   } catch (error) {
-    console.error("Update territory error:", error);
+    logger.error("update_territory_exception", { error: error instanceof Error ? error.message : String(error) });
     return NextResponse.json({ error: "Unable to update territory." }, { status: 500 });
   }
 }
@@ -143,7 +139,7 @@ export async function DELETE(request: Request) {
 
     return NextResponse.json({ deleted: true, id });
   } catch (error) {
-    console.error("Delete territory error:", error);
+    logger.error("delete_territory_exception", { error: error instanceof Error ? error.message : String(error) });
     return NextResponse.json({ error: "Unable to delete territory." }, { status: 500 });
   }
 }

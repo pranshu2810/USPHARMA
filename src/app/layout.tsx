@@ -36,7 +36,7 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "USA Pharma | Innovative Medicinal Preparations — Dehradun & Bangalore",
+    default: "USA Pharma | Verified Medicinal Preparations",
     template: "%s | USA Pharma",
   },
   description:
@@ -50,7 +50,6 @@ export const metadata: Metadata = {
     "CACJO-GOLD Tablet",
     "IDN PLUS LT Syrup",
     "IDN PLUS Tablet",
-    "V41-BOSTR Syrup",
     "V41-BOSTR Sugar Free Syrup",
     "IDN PLUS Multi Digestive Enzyme Tablets",
     "IDN PLUS LT Liver Tonic",
@@ -63,32 +62,33 @@ export const metadata: Metadata = {
     apple: "/icon.png",
   },
   alternates: {
-    canonical: "/",
+    canonical: `${siteUrl}/`,
   },
   openGraph: {
     type: "website",
     locale: "en_IN",
-    url: siteUrl,
+    url: `${siteUrl}/`,
     siteName: "USA Pharma",
-    title: "USA Pharma | Innovative Medicinal Preparations",
+    title: "USA Pharma | Verified Medicinal Preparations",
     description:
       "Verified pharmaceutical and nutraceutical products by USA Pharma (Dehradun & Bangalore).",
     images: [
       {
-        url: "/images/brand/usa-pharma-og.png",
+        url: `${siteUrl}/images/brand/usa-pharma-og.png`,
+        secureUrl: `${siteUrl}/images/brand/usa-pharma-og.png`,
         width: 1200,
         height: 630,
         type: "image/png",
-        alt: "USA Pharma — Innovative Medicinal Preparations",
+        alt: "USA Pharma — Verified Medicinal Preparations",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "USA Pharma | Innovative Medicinal Preparations",
+    title: "USA Pharma | Verified Medicinal Preparations",
     description:
       "Verified pharmaceutical and nutraceutical products by USA Pharma (Dehradun & Bangalore).",
-    images: ["/images/brand/usa-pharma-og.png"],
+    images: [`${siteUrl}/images/brand/usa-pharma-og.png`],
   },
   verification: gscCode ? { google: gscCode } : undefined,
 };
